@@ -8,6 +8,10 @@ A free, local scheduler for a personal YouTube channel and Instagram professiona
 
 ## Install on Windows
 
+**[Download the Windows installer](https://github.com/jishnunnair/ReelPilot/releases/latest)** · [All releases and checksums](https://github.com/jishnunnair/ReelPilot/releases) · [Account setup](CONNECT.md)
+
+The public v1.2.0 download uses guided setup with your own Google or Meta developer account. You can save drafts before connecting either service.
+
 1. Open the repository’s **Releases** section and download `ReelPilot-1.2.0-windows-x64-setup.exe`. The installer includes Node.js and runs for your Windows user. It targets Windows 10 and 11 x64 with .NET Framework 4.8.
 2. Verify the download against the release’s `SHA256SUMS.txt` with `Get-FileHash .\ReelPilot-1.2.0-windows-x64-setup.exe -Algorithm SHA256`. The installer and launcher are unsigned. Windows may show an unknown publisher warning. Only run builds you trust.
 3. Run setup, then open **ReelPilot** from Start. It opens your default browser on [127.0.0.1:4317](http://127.0.0.1:4317). If you prefer the portable ZIP, extract it fully and run **ReelPilot.exe**. Keep the runtime and app directories together.

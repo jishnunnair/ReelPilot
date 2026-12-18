@@ -12,4 +12,6 @@ For builds configured with Meta sign-in, the service domain appears before sign-
 
 ## Reporting an issue
 
-Use the repository’s private vulnerability reporting feature if enabled. Otherwise, contact the repository owner privately or open a public issue asking for a private contact method without revealing the details. Include the affected version, OS, impact and a minimal reproduction using sample data.
+For a security vulnerability, [open a private report on GitHub](https://github.com/jishnunnair/ReelPilot/security/advisories/new). Include the affected version, OS, impact and a minimal reproduction using sample data. Remove credentials, channel information and personal details.
+
+For setup questions, see [the account guide](CONNECT.md). For data removal, follow [the deletion instructions](https://reelpilot-amber.vercel.app/delete-data). You can ask [the maintainer](https://github.com/jishnunnair) for a private contact method without sharing details publicly.

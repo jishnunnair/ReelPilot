@@ -4,7 +4,18 @@ Open [Accounts](http://127.0.0.1:4317/#accounts) on your PC. Either account work
 
 **Posting once?** [YouTube Studio](https://studio.youtube.com/) → Create → Upload videos or [Instagram](https://www.instagram.com/) → Create lets you post directly. ReelPilot stays disconnected.
 
-## Quick sign-in
+## Start here for the public v1.2.0 download
+
+Choose **Accounts → Connect** for the platform you want. If you see **Setup required**, select **Start guided setup**. You can connect either platform on its own.
+
+| What you want to connect | Where to start |
+| --- | --- |
+| YouTube channel | [Set up Google and download your desktop client file](#youtube) |
+| Instagram Creator or Business account without a Facebook Page | [Set up Instagram through Meta](#instagram-without-a-page) |
+
+The public installer and portable ZIP require your own developer setup. Each person authorizes their own account. Downloading ReelPilot gives you no access to anyone else's channel. To try the interface first, save a local draft.
+
+## Quick sign-in on a publisher-configured build
 
 1. Open **Accounts → Connect YouTube** or **Connect Instagram**.
 2. Sign in on Google or Meta and select your own channel or professional Instagram profile. Share only the profile you want. Meta may ask you to select a business portfolio.
@@ -48,7 +59,9 @@ Open [Clients](https://console.cloud.google.com/auth/clients) → **Create clien
 
 Choose the downloaded JSON in ReelPilot. Client details are saved encrypted on this PC. Click **Sign in with Google** and choose your channel. Only approve an app and access you recognize.
 
-If blocked, check the test-user email. [Testing access usually expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Accounts → Manage** to sign in again. Use **Test upload** for a private video. Regular uploads request public visibility even in testing.
+**Google shows 403 and says only approved testers can sign in.** Open [Audience](https://console.cloud.google.com/auth/audience) in the project that issued your setup file. Under **Test users**, add the exact Google email you chose, save and start sign-in again from ReelPilot. If the project belongs to someone else, only its administrator can add testers. You can use your own desktop client instead.
+
+[Testing access usually expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Accounts → Manage** to sign in again. Use **Test upload** for a private video. Regular uploads request public visibility even in testing.
 
 ## Instagram without a Page
 
