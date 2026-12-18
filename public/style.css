@@ -454,6 +454,13 @@ textarea:focus {
   border-radius: 11px;
   background: #f3f4f6;
 }
+.schedule .modes {
+  grid-template-columns: 1.25fr 1.1fr .7fr;
+}
+.schedule .modes button {
+  padding: 0 3px;
+  gap: 4px;
+}
 .modes button {
   height: 38px;
   font-size: 14px;
@@ -758,49 +765,28 @@ summary {
   border-radius: 14px;
   overflow: hidden;
 }
-#modal .step {
-  margin: 0;
-  padding: 13px 15px;
-}
-.step + .step {
-  border-top: 1px solid var(--line);
-}
-.step summary {
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  list-style: none;
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 640;
-}
-.step summary span {
-  display: grid;
-  place-items: center;
-  min-width: 25px;
-  height: 25px;
-  background: #f0f1f4;
-  color: #575965;
-  border-radius: 50%;
-  font-size: 12px;
-}
-.step summary svg {
-  margin-left: auto;
-}
-.step[open] {
+.walk {
+  padding: 18px;
   background: #fffaf6;
 }
-.step[open] summary span {
-  background: var(--hot);
-  color: white;
+.walk h3 { margin: 8px 0 12px; }
+#modal .walk p { font-size: 14px; line-height: 1.55; }
+.manual-link {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
 }
-.step[open] summary svg {
-  transform: rotate(90deg);
-}
-#modal .step p {
+.manual-link p { margin: 6px 0 10px; }
+.permission {
+  margin: 16px 0 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
   font-size: 13px;
-  line-height: 1.6;
+  color: #565863;
 }
+#modal button.block:not(.text-link) { width: 100%; }
+#modal p { overflow-wrap: anywhere; }
 .scope {
   overflow-wrap: anywhere;
   margin-top: 9px;

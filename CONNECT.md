@@ -1,110 +1,109 @@
 # Connect your accounts and verify a scheduled upload
 
-Keep the local server running. Open [Accounts](http://127.0.0.1:4317/#accounts) in a normal browser on the same computer. You can connect either platform first. Each person running the app uses their own credentials. Never send tokens, client files or login codes in chat or put them in GitHub.
+Open [Accounts](http://127.0.0.1:4317/#accounts) on your PC. Either account works alone. Never share tokens, files, codes or login links. ReelPilot never needs your password.
+
+**Posting once?** [YouTube Studio](https://studio.youtube.com/) → Create → Upload videos or [Instagram](https://www.instagram.com/) → Create lets you post directly. ReelPilot stays disconnected.
+
+**Automatic uploads**. If offered **Sign in with Google** or **Continue with Meta**, check the app, choose your intended profile and authorize on the provider’s site. The optional publisher service handles the Meta token during connection. Continue only if you trust its operator. Otherwise use **Start guided setup** below.
 
 ## YouTube
 
-### Create a Google project
+### Create your project
 
-Sign in to [Google Cloud](https://console.cloud.google.com/projectcreate) with the account you want to manage the project. Enter a project name, choose the appropriate organization if asked, then click **Create**. Use the project selector at the top to select that same project for every step.
+Open [Google Cloud](https://console.cloud.google.com/projectcreate). Sign in, name the project **ReelPilot Personal** and click **Create**. Select it at the top of the console. Keep that project selected throughout.
 
-### Enable both YouTube APIs
+### Enable uploads
 
-Open [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) and click **Enable**. This handles uploads, channel details and comments.
+Open [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) and click **Enable**. If you see **Manage**, it’s ready. This covers uploads, views, likes and comments.
 
-Open [YouTube Analytics API](https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com) and click **Enable**. This handles reporting. If the button says **Manage**, that API is already enabled.
+For optional watch reports, also enable [YouTube Analytics API](https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com).
 
-### Set up the consent screen
+### Allow your Google account
 
-Go to [Google Auth Platform → Branding](https://console.cloud.google.com/auth/branding). If **Get started** appears, enter an app name you recognize and your support email. Choose **External** for a personal Gmail account, add a contact email and finish the setup. Read and accept Google’s requirements only if you agree.
+Go to [Branding](https://console.cloud.google.com/auth/branding) → **Get started**. Enter the app name and support email. Choose **External** for personal Gmail, enter a contact email and finish the prompts.
 
-Open [Audience](https://console.cloud.google.com/auth/audience). While the app is in Testing, find **Test users → Add users**, enter the Google email that owns your YouTube channel, then save. For a Brand Account, use your sign-in email here. Choose the channel during authorization.
-
-### Add the three permissions
-
-Open [Data Access](https://console.cloud.google.com/auth/scopes) and choose **Add or remove scopes**. Select these scopes by their exact URLs. If needed, use the manual entry box. Choose **Update** and **Save**.
-
-- `https://www.googleapis.com/auth/youtube.upload`
-- `https://www.googleapis.com/auth/youtube.readonly`
-- `https://www.googleapis.com/auth/yt-analytics.readonly`
-
-### Download the Desktop client
-
-Go to [Clients](https://console.cloud.google.com/auth/clients) and choose **Create client → Desktop app**. Give it a name and click **Create**. Download the JSON immediately and save it outside the repository. An API key, web client or service account will not work. Desktop clients use a local callback automatically.
-
-### Sign in and check the channel
-
-In **Accounts → YouTube**, choose the downloaded JSON and click **Sign in with Google**. Confirm you recognize the project, choose the right channel and grant all three permissions. Return to Accounts and check the channel name. If it is wrong, disconnect before scheduling.
-
-If access is denied, check the project and test-user email. For a rejected embedded browser, open [the local app](http://127.0.0.1:4317/#accounts) in Chrome or Edge. An external project in Testing normally needs a fresh sign-in after seven days. See [Google’s consent guide](https://developers.google.com/workspace/guides/configure-oauth-consent) and [token expiration rules](https://developers.google.com/identity/protocols/oauth2#expiration).
-
-## Instagram without a Page
-
-### Check for Unified Login
-
-You need a professional Creator or Business account and a Meta app owned by a **business portfolio**. A portfolio is different from a Facebook Page. Check [Meta Business Suite](https://business.facebook.com/) for your portfolio and administrator access. If needed, use the portfolio selector to create one and follow Meta’s verification prompts.
-
-Open [Meta for Developers](https://developers.facebook.com/apps/), register as a developer if prompted and choose **Create app**. Select **Manage messaging & content on Instagram**, associate the app with your business portfolio and finish creating the app. You need an admin role and Facebook Login for Business.
-
-### Find the correct setup tab
-
-In your app dashboard open **Use cases → Manage messaging & content on Instagram → Customize → API setup with Unified login**. The regular Instagram Login tab issues a different kind of token.
-
-If Unified login is missing, check portfolio ownership, your app role and the login product. Follow [Meta’s Unified Login guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started). If this route is unavailable, use the linked Page guide below.
+Open [Audience](https://console.cloud.google.com/auth/audience) → **Test users → Add users**. Save the email you use to sign in to your channel.
 
 ### Choose permissions
 
-Under **Configure your app**, create or select a compatible configuration. Check that it includes the following permissions in addition to any Meta requires. Use **Edit permissions** to add insights if missing. Select only the assets you intend to share.
+In [Data Access](https://console.cloud.google.com/auth/scopes) choose **Add or remove scopes**. Add these and click **Update → Save**.
+
+- `https://www.googleapis.com/auth/youtube.upload`
+- `https://www.googleapis.com/auth/youtube.readonly`
+
+Only for optional watch reports, also add `https://www.googleapis.com/auth/yt-analytics.readonly`.
+
+### Download your setup file
+
+Open [Clients](https://console.cloud.google.com/auth/clients) → **Create client → Desktop app**. Name it ReelPilot and click **Create**. Download the JSON immediately. Keep it outside the project folder. Desktop apps handle the local callback automatically.
+
+### Choose the file and sign in
+
+Choose the downloaded JSON in ReelPilot. Client details are saved encrypted on this PC. Click **Sign in with Google** and choose your channel. Only approve an app and access you recognize.
+
+If blocked, check the test-user email. [Testing access usually expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Reconnect or get help** to sign in again. [YouTube may restrict new projects to private uploads](https://developers.google.com/youtube/v3/docs/videos/insert) until audited.
+
+## Instagram without a Page
+
+### Check your professional account
+
+Use an Instagram **Creator** or **Business** account. Check [Meta Business Suite](https://business.facebook.com/) for a business portfolio you administer. A portfolio can own an app without a Facebook Page.
+
+### Create your Meta app
+
+Open [Meta for Developers](https://developers.facebook.com/apps/) and register if needed. Choose **Create app → Manage messaging & content on Instagram**. Connect your business portfolio and finish setup.
+
+Open **Use cases → Manage messaging & content on Instagram → Customize → API setup with Unified login**. If missing, check portfolio ownership, your admin role and Facebook Login for Business in [Meta’s guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started).
+
+### Choose the access you need
+
+Under **Configure your app**, create or select an Instagram Login Compatible configuration. Include Meta’s required permissions and these for uploads.
 
 - `instagram_basic`
 - `instagram_content_publish`
-- `instagram_manage_insights`
-- `instagram_manage_comments`
 
-For your own account, look for the development token section in the next step. Full client onboarding can require an HTTPS redirect and webhook endpoint. This local project does not host those endpoints. If Meta requires them before generating a token, use the Page route or an existing compatible system-user token. Never use a stranger’s URL.
+For reach or comment text, respectively, add `instagram_manage_insights` or `instagram_manage_comments` if available. Share only your intended profile.
 
-### Invite your Instagram profile
+If Meta requires an HTTPS callback before testing, use a service you control as described in RELEASING.md. Never enter a stranger’s URL. You can still post manually.
 
-In **Generate access tokens**, click **Add account** and invite your professional profile. On [Instagram web](https://www.instagram.com/), open **Settings → Website permissions → Apps and websites → Tester Invites**. Accept your own app’s invitation. Return to the Meta dashboard and refresh.
+### Generate your development token
 
-### Connect with the token
+In **Generate access tokens → Add account**, invite your professional account as an Instagram Tester. On [Instagram](https://www.instagram.com/) open **Settings → Website permissions → Apps and websites → Tester Invites** and accept your own invitation.
 
-Choose **Generate token** under Unified login. Sign in to the intended account and copy the token when shown. In **Accounts → Instagram → Without a Page**, paste it into **Access token**. Leave Instagram ID blank for a single account. Click **Connect Instagram** and verify the displayed username.
+Return to Meta, refresh and choose **Generate token**. Sign in and copy the token privately. Use the **Unified login** tab. Standard Instagram Login tokens cannot upload local files through this method.
 
-The app needs a Business Integration System User token that can list assigned Instagram accounts. If Meta issues a different test token, the connection may fail. Check the token type, configuration and asset assignment. If several profiles appear in the error, enter the numeric ID shown beside your username. Check the configuration for expiry and reconnect when required.
+### Confirm your username
+
+Paste the Unified Login token into ReelPilot. Choose **Find my profile**, then confirm the correct **@username** within two minutes. Clear the token from your clipboard.
+
+If no profile appears, check the business integration system-user token, configuration and assigned Instagram account. Reconnect when access expires.
 
 ## Instagram with a Page
 
-### Link your professional account
+### Check the linked account
 
-Use a Facebook Page you manage or [create a Page](https://www.facebook.com/pages/create/). On Instagram, go to your professional profile and choose **Edit profile → Page** under the business information section. Choose the Page and follow the prompts. Alternatively, switch into the Page on Facebook and look under **Settings → Linked accounts → Instagram**.
-
-You need permission to manage the Page. Check that the linked username is correct. Adding a personal Facebook profile to Accounts Center alone does not connect a Page.
+On your Instagram professional profile open **Edit profile → Page**. Link a Facebook Page you manage or [create a Page](https://www.facebook.com/pages/create/). Check the linked username in Facebook under **Settings → Linked accounts → Instagram**.
 
 ### Set up the Meta app
 
-Open [Meta for Developers](https://developers.facebook.com/apps/) and create a business app. If shown, choose **Other → Business**, then add Instagram. On dashboards organized by use case, choose the Instagram content use case. Open **API setup with Facebook login** and configure Facebook Login for Business. Use your own account with an app role for development.
-
-See [Meta’s app setup](https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app) and [Page discovery guide](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/get-started). Access levels depend on the app and managed assets.
+Open [Meta for Developers](https://developers.facebook.com/apps/) and create a business app. Select the Instagram content use case, then **API setup with Facebook login**. Configure Facebook Login for Business. Use your own account with an app role for development. See [Meta’s setup](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-facebook-login/get-started).
 
 ### Generate a Facebook user token
 
-In [Graph API Explorer](https://developers.facebook.com/tools/explorer/), select your app and choose **Get User Access Token**. Add the following permissions. Generate a token, sign in and grant access to the linked Page and Instagram account.
+In [Graph API Explorer](https://developers.facebook.com/tools/explorer/) select your app and choose **Get User Access Token**. Add these permissions. Generate a token, sign in and grant access to the intended Page and profile.
 
 - `pages_show_list`
 - `pages_read_engagement`
 - `instagram_basic`
 - `instagram_content_publish`
-- `instagram_manage_insights`
-- `instagram_manage_comments`
 
-### Connect the linked profile
+For optional reach and comment text, respectively, add `instagram_manage_insights` and `instagram_manage_comments`.
 
-In **Accounts → Instagram → With a Page**, paste the Facebook user token. Leave Instagram ID blank unless you manage several profiles. Click **Connect Instagram** and confirm the username. The local server requests the matching Page access token for publishing.
+### Confirm your username
 
-If the Page is missing, check the selected Page, role, app permissions and linked Instagram account. If several appear, enter the numeric Instagram ID shown beside the correct username. Some business-managed Pages require extra access. See [Meta’s publishing requirements](https://developers.facebook.com/documentation/instagram-platform/content-publishing).
+Paste the Facebook user token in ReelPilot and click **Find my profile**. Confirm the correct **@username** within two minutes. ReelPilot keeps the matching Page token locally. Clear your clipboard.
 
-For longer use, review [Meta’s token guidance](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived/) and reconnect with a longer-lived user token. Reconnect if access is revoked or expires.
+If the Page is missing, check your role, shared assets and [publishing requirements](https://developers.facebook.com/documentation/instagram-platform/content-publishing). Reconnect when access expires. See [Meta’s token guidance](https://developers.facebook.com/documentation/facebook-login/guides/access-tokens/get-long-lived/).
 
 ## Test the scheduler
 
@@ -126,6 +125,6 @@ If a test fails, open **Queue → Manage** and read the message. Check the conne
 
 ### Verify a real post when ready
 
-Only use content you intend to share. Open **Create**, choose a video and title, then turn off every destination except the one you want to test. Use **Set time** for a few minutes ahead. Check the selected account, date, local time and audience settings. **Schedule post** requests real publication.
+Only use content you intend to share. Open **Create**, choose a video and title, then turn off every destination except the one you want. Use **Set time** for a few minutes ahead, or **Now** for the next queue check. Verify the account, local time and audience. Confirming **Schedule post** or **Publish now** requests real publication.
 
 Try a regular Reel first. A Trial Reel can reach real non-followers and requires a separate eligible account feature. Check its trial label in Instagram before scheduling regular and trial copies together. Visit **Analytics → Refresh → Insights** after publication. Metrics may be delayed, and a new post may have no comments yet.

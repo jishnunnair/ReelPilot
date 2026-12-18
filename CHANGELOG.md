@@ -1,5 +1,15 @@
 # ReelPilot releases
 
+## v1.1.0 · 2026-12-18
+
+- Follow guided account setup or open YouTube Studio and Instagram to post manually.
+- Reuse encrypted Google desktop settings on this PC and choose whether to enable watch reports.
+- Confirm the Instagram username without looking up IDs. Page-linked accounts can skip insights and comment permissions.
+- Review the audience and account before publishing now or scheduling. Trial Reels are opt-in.
+- Optional publisher settings enable direct sign-in after provider registration. The default build contains no publisher credentials or hosted service.
+
+Stop the old scheduler before installing. Existing data and queued work stay in place. Windows binaries are unsigned. Tests simulate both platforms. Live account access, publishing and the optional hosted login still need verification with authorized accounts.
+
 ## v1.0.0 · 2026-12-18
 
 First packaged Windows release. This version includes a per-user x64 installer, an extract-and-run ZIP, and the full MIT-licensed application source.

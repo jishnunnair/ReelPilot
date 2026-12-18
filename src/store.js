@@ -29,11 +29,12 @@ export function openStore(dir) {
     cipher.setAuthTag(bytes.subarray(12, 28))
     return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]))
   }
-  const accounts = decode()
+  // Keep app configuration separate from users' access grants, including on disconnect.
+  const { googleConfig = {}, ...accounts } = decode()
   function saveAccounts() {
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', key, iv)
-    const body = Buffer.concat([cipher.update(JSON.stringify(accounts)), cipher.final()])
+    const body = Buffer.concat([cipher.update(JSON.stringify({ ...accounts, googleConfig })), cipher.final()])
     put.run('accounts', Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64'))
   }
   const all = () =>
@@ -61,5 +62,5 @@ export function openStore(dir) {
   for (const name of readdirSync(files)) {
     if (/^[0-9a-f-]{36}\.part$/.test(name)) rmSync(video(name))
   }
-  return { accounts, saveAccounts, db, all, save, saveBatch, video, remove }
+  return { accounts, googleConfig, saveAccounts, db, all, save, saveBatch, video, remove }
 }

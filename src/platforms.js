@@ -34,9 +34,15 @@ async function request(url, options = {}, raw = false) {
   return result
 }
 
-export function googleLogin(client, redirect) {
-  if (!client?.client_id?.endsWith('.apps.googleusercontent.com') || !client.client_secret)
-    throw Error('Choose the Google OAuth JSON for a Desktop app.')
+export function desktopClient(client) {
+  const id = client?.client_id?.trim()
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(id))
+    throw Error('Choose the JSON downloaded from Google Auth Platform → Clients → Desktop app.')
+  return { client_id: id, ...(client.client_secret ? { client_secret: client.client_secret } : {}) }
+}
+
+export function googleLogin(config, redirect, analytics = false) {
+  const client = desktopClient(config)
   const state = randomBytes(24).toString('hex')
   const verifier = randomBytes(40).toString('base64url')
   const url =
@@ -50,39 +56,38 @@ export function googleLogin(client, redirect) {
       prompt: 'consent',
       code_challenge_method: 'S256',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-      scope: googleScopes.join(' '),
+      scope: googleScopes.slice(0, analytics ? 3 : 2).join(' '),
     })
   return {
     url,
     state,
     verifier,
     redirect,
-    client_id: client.client_id,
-    client_secret: client.client_secret,
+    analytics,
+    ...client,
   }
 }
 
-export async function googleFinish({ client_id, client_secret, verifier, redirect }, code) {
+export async function googleFinish({ client_id, client_secret, verifier, redirect, analytics }, code) {
   const t = await form(tokenEndpoint, {
     code,
     client_id,
-    client_secret,
+    ...(client_secret ? { client_secret } : {}),
     redirect_uri: redirect,
     code_verifier: verifier,
     grant_type: 'authorization_code',
   })
   if (!t.refresh_token) throw Error('Google did not grant offline access. Reconnect the channel.')
-  if (t.scope && !googleScopes.every((s) => t.scope.split(' ').includes(s)))
-    throw Error(
-      'Google did not grant all requested scopes. Reconnect and select the three YouTube permissions.',
-    )
+  const granted = t.scope?.split(' ')
+  if (granted && !googleScopes.slice(0, 2).every((scope) => granted.includes(scope)))
+    throw Error('Allow YouTube uploads and permission to view your channel, then sign in again.')
   const data = await query(
     google + 'channels',
     { mine: true, part: 'snippet,contentDetails' },
     t.access_token,
   )
   const channel = data.items?.[0]
-  if (!channel) throw Error('No YouTube channel found.')
+  if (!channel) throw Error('No channel found. Create a YouTube channel or choose its owner’s Google account.')
   return {
     id: channel.id,
     name: channel.snippet.title,
@@ -90,10 +95,11 @@ export async function googleFinish({ client_id, client_secret, verifier, redirec
     client_id,
     client_secret,
     refresh_token: t.refresh_token,
+    analytics: Boolean(analytics && (!granted || granted.includes(googleScopes[2]))),
   }
 }
 
-export async function instagramLogin(token, id, method = 'page') {
+export async function instagramProfiles(token, method) {
   if (!token || /\s/.test(token)) throw Error('Enter the access token from Meta.')
   if (method === 'unified') {
     const assigned = await query(
@@ -101,8 +107,7 @@ export async function instagramLogin(token, id, method = 'page') {
       { fields: 'id,username', limit: 100 },
       token,
     )
-    const profile = chooseProfile(assigned.data, id)
-    return { token, id: profile.id, name: '@' + profile.username, method }
+    return assigned.data.map(p => ({ token, id: p.id, name:'@'+p.username, method }))
   }
   if (method !== 'page') throw Error('Choose an Instagram connection method.')
   const grants = await query(graph + 'me/permissions', { limit: 100 }, token)
@@ -112,8 +117,6 @@ export async function instagramLogin(token, id, method = 'page') {
     'pages_read_engagement',
     'instagram_basic',
     'instagram_content_publish',
-    'instagram_manage_insights',
-    'instagram_manage_comments',
   ].filter((p) => !granted.has(p))
   if (missing.length)
     throw Error('Generate a new Facebook user token with the missing permissions: ' + missing.join(', '))
@@ -125,19 +128,20 @@ export async function instagramLogin(token, id, method = 'page') {
   const options = list.data
     .filter((p) => p.instagram_business_account)
     .map((p) => ({ ...p.instagram_business_account, pageToken: p.access_token }))
-  const account = chooseProfile(options, id)
-  if (!account.pageToken)
+  if (options.some(p => !p.pageToken))
     throw Error(
       'No Page access token returned. Check your Page role and grant access to the linked Page.',
     )
-  return { token: account.pageToken, id: account.id, name: '@' + account.username, method }
+  return options.map(p => ({token:p.pageToken, id:p.id,name:'@'+p.username,method,
+    analytics:granted.has('instagram_manage_insights'),comments:granted.has('instagram_manage_comments')}))
 }
 
-function chooseProfile(options, id) {
+export async function instagramLogin(token, id, method = 'page') {
+  const options = await instagramProfiles(token,method)
   if (!id && options.length > 1)
     throw Error(
       'Multiple profiles. Enter the Instagram ID for ' +
-        options.map((p) => '@' + p.username + ' (' + p.id + ')').join(', '),
+        options.map((p) => p.name + ' (' + p.id + ')').join(', '),
     )
   const account = options.find((p) => !id || p.id === id)
   if (!account)
@@ -153,7 +157,7 @@ async function access(account) {
   const { client_id, client_secret, refresh_token } = account
   const t = await form(tokenEndpoint, {
     client_id,
-    client_secret,
+    ...(client_secret ? { client_secret } : {}),
     refresh_token,
     grant_type: 'refresh_token',
   })
@@ -314,7 +318,7 @@ export async function metrics(account, post) {
     if (!v) throw Error('YouTube video unavailable.')
     const s = v.statistics
     const [stats, threads] = await Promise.all([
-      optional(
+      account.analytics === false ? null : optional(
         'Watch data',
         query(
           'https://youtubeanalytics.googleapis.com/v2/reports',
@@ -356,7 +360,7 @@ export async function metrics(account, post) {
   }
   const v = await query(graph + id, { fields: 'like_count,comments_count,permalink' }, token)
   const [stats, threads] = await Promise.all([
-    optional(
+    account.analytics === false ? null : optional(
       'Insights',
       query(
         graph + id + '/insights',
@@ -364,7 +368,7 @@ export async function metrics(account, post) {
         token,
       ),
     ),
-    optional(
+    account.comments === false ? null : optional(
       'Comments',
       query(graph + id + '/comments', { fields: 'username,text,timestamp', limit: 10 }, token),
     ),

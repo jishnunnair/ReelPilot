@@ -6,6 +6,10 @@ Credentials are encrypted in SQLite using a separate key in the same profile. Tr
 
 Use credentials from your own developer projects. Disconnecting pauses queued posts for that account. Revoke access in Google or Meta settings if a token, developer credential or profile backup may have been exposed. Do not share sign-in callback addresses, tokens, client JSON files, unredacted console output or account screenshots.
 
+The Google setup file is read on this PC. Its client settings remain encrypted after disconnect until you choose **Forget saved Google setup**. Setup files you downloaded separately remain on disk. Only authorize projects you recognize. Never enter a provider password into ReelPilot.
+
+For builds configured with Meta sign-in, the service domain appears before sign-in. Its operator handles a code and token during authorization and must be trusted. Personal token setup skips the service. Grant access only to the intended asset. A system-user token may cover all shared assets even when you select only one username locally. Remove the integration from Meta Business settings to revoke it. Review Google permissions at [Google connections](https://myaccount.google.com/connections).
+
 ## Reporting an issue
 
 Use the repository’s private vulnerability reporting feature if enabled. Otherwise, contact the repository owner privately or open a public issue asking for a private contact method without revealing the details. Include the affected version, OS, impact and a minimal reproduction using sample data.

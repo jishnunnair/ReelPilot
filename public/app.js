@@ -95,7 +95,14 @@ async function api(path, data) {
   return value
 }
 const selected = () => Object.keys(names).filter((k) => $(k).checked)
-const connected = () => selected().every((k) => state.accounts[network(k)])
+const connected = () => selected().length > 0 && selected().every((k) => state.accounts[network(k)])
+let customTargets = false
+function confirmLive(keys, title, now = false) {
+  const lines = keys.map(k => names[k] + ' · ' + state.accounts[network(k)].name +
+    (k === 'trial' ? ' · visible to real non-followers' : ' · public'))
+  return confirm((now ? 'Publish now' : 'Schedule for publication') + ' — ' + title +
+    '\n\n' + lines.join('\n') + '\n\nThis is a real post. Continue?')
+}
 document.querySelectorAll('[data-icon]').forEach((i) => (i.outerHTML = icon(i.dataset.icon)))
 $('targets').innerHTML = Object.entries(names)
   .map(
@@ -110,13 +117,13 @@ $('targets').innerHTML = Object.entries(names)
         : '') +
       '<input type="checkbox" role="switch" id="' +
       key +
-      '" checked></label>',
+      '"></label>',
   )
   .join('')
-$('targets').onchange = renderSchedule
+$('targets').onchange = () => { customTargets = true; renderSchedule() }
 $('date').value = localInput(Date.now() + 86400000).slice(0, 10)
 $('time').value = '18:00'
-for (const key of ['manual', 'smart'])
+for (const key of ['manual', 'smart', 'now'])
   $(key).onclick = () => {
     mode = key
     renderSchedule()
@@ -128,10 +135,11 @@ function renderSchedule() {
     ready = connected()
   document.querySelector('.kids').hidden = !$('youtube').checked
   $('smart').setAttribute('aria-pressed', smart)
-  $('manual').setAttribute('aria-pressed', !smart)
-  $('manual-fields').hidden = smart
+  $('manual').setAttribute('aria-pressed', mode === 'manual')
+  $('now').setAttribute('aria-pressed', mode === 'now')
+  $('manual-fields').hidden = mode !== 'manual'
   $('date').min = localInput(Date.now()).slice(0, 10)
-  $('date').required = $('time').required = !smart
+  $('date').required = $('time').required = mode === 'manual'
   const groups = new Map()
   if (smart)
     for (const k of targets) {
@@ -169,10 +177,11 @@ function renderSchedule() {
       : ''
   if (submitting) return
   $('submit').innerHTML = ready
-    ? icon('calendar', 20) + 'Schedule post'
+    ? icon('calendar', 20) + (mode === 'now' ? 'Publish now' : 'Schedule post')
     : icon('save', 20) + 'Save draft'
   $('hint').innerHTML = ready
-    ? 'Schedules real posts. Keep your PC awake and online.'
+    ? (mode === 'now' ? 'Publishes on the next queue check.' : 'Keep your PC awake and online.') +
+      '<br>' + targets.map(k => esc(state.accounts[network(k)].name) + (k === 'trial' ? ' · Trial' : ' · Public')).join(' / ')
     : '<button type="button" data-accounts>Connect accounts</button> to enable auto-publishing.'
 }
 function setFile(file) {
@@ -246,10 +255,11 @@ $('form').onsubmit = async (e) => {
     profileIds: Object.fromEntries(Object.entries(state.accounts).map(([key, a]) => [key, a.id])),
     kids: $('kids').checked,
     destinations: selected(),
-    mode,
+    mode: !connected() && mode === 'now' ? 'smart' : mode,
     at,
     draft: !connected(),
   }
+  if (!data.draft && !confirmLive(data.destinations, data.title, mode === 'now')) return
   submitting = true
   $('submit').disabled = true
   try {
@@ -257,12 +267,14 @@ $('form').onsubmit = async (e) => {
     setFile()
     $('title').value = $('caption').value = ''
     $('kids').checked = false
+    $('trial').checked = false
+    mode = 'smart'
     $('title').oninput()
     $('caption').oninput()
     toast(
       data.draft
         ? 'Saved on this computer. Drafts won’t publish automatically.'
-        : 'Added to the schedule.',
+        : data.mode === 'now' ? 'Queued to publish now.' : 'Added to the schedule.',
     )
     await refresh()
     location.hash = 'queue'
@@ -418,7 +430,12 @@ function renderList() {
           '</div>')
   }
 }
+function cancelChoice() {
+  const nonce = document.querySelector('[data-choice]')?.dataset.choice
+  if (nonce) api('instagram/cancel', { nonce }).catch(() => {})
+}
 function modal(title, content) {
+  cancelChoice()
   $('modal').innerHTML =
     '<div class="split"><h2 id="modal-title">' +
     esc(title) +
@@ -435,7 +452,7 @@ function accounts() {
     const account = state.accounts[key]
     const actions = account
       ? '<button class="small" data-test="' + key + '">Test upload</button>'
-      : '<button class="secondary" data-guide="' + key + '">Set up ' + icon('right', 15) + '</button>'
+      : '<button class="secondary" data-guide="' + key + '">Connect ' + icon('right', 15) + '</button>'
     return (
       '<div class="account-line"><div class="row">' +
       logo(key) +
@@ -449,7 +466,7 @@ function accounts() {
       (account
         ? '<div class="split"><button class="text-link" data-guide="' +
           key +
-          '">View setup guide</button><button class="text-link" data-disconnect="' +
+          '">Reconnect or get help</button><button class="text-link" data-disconnect="' +
           key +
           '">Disconnect</button></div>'
         : '') +
@@ -459,13 +476,13 @@ function accounts() {
   }
   modal(
     'Accounts',
-    '<p class="description">Follow the setup guide for each account. Connected profiles automatically sync recent posts and comments.</p>' +
+    '<p class="description">Connect one account at a time. ReelPilot syncs recent posts and available comments. Connecting alone won’t publish anything.</p>' +
       line('youtube', 'YouTube') +
       line('instagram', 'Instagram') +
       '<button class="text-link block" data-guide="test">' +
       icon('info', 16) +
       'How to test automatic uploads</button>' +
-      '<p class="description">Only enter credentials here on your own PC. Never share a token or client file in chat or on GitHub.</p>' +
+      '<p class="description">Never enter a password here. Keep client files and tokens private. Disconnect removes local access. To revoke permissions, also remove the app in Google or Meta settings.</p>' +
       '<div class="end"><small>ReelPilot v' + esc(state.version) + '</small><button class="small" id="stop">Stop local server</button></div>',
   )
 }
@@ -487,7 +504,7 @@ function formatLine(text) {
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\x60([^\x60]+)\x60/g, '<code>$1</code>')
 }
-async function guide(method) {
+async function guide(method, step = -1) {
   if (method === 'instagram') method = state.accounts.instagram?.method || 'unified'
   if (!Object.hasOwn(chapters, method)) return accounts()
   if (!guideText) {
@@ -495,78 +512,80 @@ async function guide(method) {
     if (!response.ok) throw Error('Setup guide unavailable. Restart the latest local server.')
     guideText = (await response.text()).replaceAll('\r', '')
   }
-  const chapter = guideText.split('\n## ').find((section) => section.startsWith(chapters[method] + '\n'))
-  const steps = chapter
-    .split('\n### ')
-    .slice(1)
-    .map((item, index) => {
-      const [name, ...lines] = item.trim().split('\n')
-      const body = lines
-        .filter(Boolean)
-        .map((line) =>
-          line.startsWith('- ')
-            ? '<div class="scope">' + formatLine(line.slice(2)) + '</div>'
-            : '<p>' + formatLine(line) + '</p>',
-        )
-        .join('')
-      return (
-        '<details class="step" name="walkthrough" ' +
-        (index === 0 ? 'open' : '') +
-        '><summary><span>' +
-        (index + 1) +
-        '</span>' +
-        esc(name) +
-        icon('right', 16) +
-        '</summary>' +
-        body +
-        '</details>'
-      )
-    })
-    .join('')
+  const chapter = guideText.split('\n## ').find(section => section.startsWith(chapters[method] + '\n'))
+  const steps = chapter.split('\n### ').slice(1)
+  const last = steps.length - 1
   const ig = method === 'unified' || method === 'page'
-  const tabs = ig
-    ? '<div class="modes"><button data-guide="unified" aria-pressed="' +
-      (method === 'unified') +
-      '">Without a Page</button><button data-guide="page" aria-pressed="' +
-      (method === 'page') +
-      '">With a Page</button></div>'
-    : ''
+  const test = method === 'test'
   const key = ig ? 'instagram' : method
-  let form = ''
-  if (state.accounts[key]) {
-    form =
-      '<div class="row">' +
-      logo(key) +
-      '<div>' +
-      esc(state.accounts[key].name) +
-      '</div><button class="small" data-test="' +
-      key +
-      '">Test upload</button></div>'
-  } else if (ig) {
-    form =
-      '<label class="field" for="meta-token">Access token</label><p class="description">' +
-      (method === 'page'
-        ? 'Use a Facebook user token for the linked Page.'
-        : 'Use a Unified Login system-user token with your profile assigned.') +
-      '</p><input class="block" type="password" id="meta-token" autocomplete="off" spellcheck="false">' +
-      '<label class="field" for="meta-id">Instagram ID <span class="optional">Only for multiple accounts</span></label><input type="text" id="meta-id" inputmode="numeric" autocomplete="off">' +
-      '<button class="primary block" id="meta" data-method="' +
-      method +
-      '">Connect Instagram</button>'
-  } else if (method === 'youtube') {
-    form =
-      '<label class="field" for="google-file">Desktop client JSON</label><input id="google-file" type="file" accept=".json"><button class="primary block" id="google">Sign in with Google</button>'
+  const ready = ig ? method === 'unified' && state.metaHost : state.googleReady
+  const title = test ? 'Test the scheduler' : ig ? 'Connect Instagram' : 'Connect YouTube'
+  const nav = (label, n, style = 'text-link') =>
+    '<button class="' + style + '" data-guide="' + method + '" data-step="' + n + '">' + label + '</button>'
+  let html = '<button class="text-link block" data-accounts>← Accounts</button>'
+  if (ig) html += '<div class="modes"><button data-guide="unified" aria-pressed="' +
+    (method === 'unified') + '">Without a Page</button><button data-guide="page" aria-pressed="' +
+    (method === 'page') + '">With a Page</button></div>'
+  const google = '<label class="permission"><input type="checkbox" id="reports"' +
+    (state.accounts.youtube?.analytics ? ' checked' : '') +
+    '>Include watch reports (optional, needs YouTube Analytics API)</label>' +
+    '<button class="primary block" id="google">Sign in with Google</button>'
+  if (test && step < 0) step = 0
+  if (step < 0) {
+    if (state.accounts[key]) html += '<p class="description">Currently connected to <strong>' +
+      esc(state.accounts[key].name) + '</strong>. Switching profiles moves pending posts to drafts.</p>'
+    if (ready) {
+      html += ig ? '<p>Choose just the professional account you want to share. The publisher’s service at <strong>' +
+        esc(state.metaHost) + '</strong> handles the sign-in token. Continue only if you trust it.</p>' +
+        '<button class="primary block" id="meta-login">Continue with Meta</button>' :
+        '<p>Choose your YouTube channel on Google. Allow uploads and read access for channel details, posts and comments.</p>' + google
+      html += '<div class="row">' + nav('View setup steps', 0) +
+        (ig ? nav('Use a token', last) : nav('Use a different file', last)) + '</div>'
+      if (!ig && state.googleSaved && !state.accounts.youtube)
+        html += '<button class="text-link" id="forget-google">Forget saved Google setup</button>'
+    } else {
+      html += '<p>' + (ig ? (method === 'unified'
+        ? 'Use your Creator or Business account. Automatic uploads need a Meta app with Unified Login and a business portfolio.'
+        : 'Use a professional profile linked to a Facebook Page you manage. You’ll need a Meta app and a Facebook user token.')
+        : 'Set up Google once for automatic uploads. ReelPilot remembers the setup file on this PC for future sign-ins.') +
+        '</p>' + nav('Start guided setup', 0, 'primary block') +
+        nav(ig ? 'I already have a token' : 'I have a Google JSON file', last, 'text-link block')
+    }
+    html += '<div class="manual-link"><strong>Just want to post once?</strong><p class="description">' +
+      (ig ? 'Choose Create on Instagram.' : 'Choose Create → Upload videos in YouTube Studio.') +
+      ' This leaves ReelPilot disconnected.</p><a class="text-link" target="_blank" rel="noreferrer" href="' +
+      (ig ? 'https://www.instagram.com/">Open Instagram' : 'https://studio.youtube.com/">Open YouTube Studio') + ' ↗</a></div>'
+  } else {
+    const [name, ...lines] = steps[step].trim().split('\n')
+    html += '<div class="guide walk"><small>Step ' + (step + 1) + ' of ' + steps.length +
+      '</small><h3>' + esc(name) + '</h3>' + lines.filter(Boolean).map(line =>
+        line.startsWith('- ') ? '<div class="scope">' + formatLine(line.slice(2)) + '</div>' :
+        '<p>' + formatLine(line) + '</p>').join('') + '</div>'
+    if (step === last && !test) html += ig ?
+      '<label class="field" for="meta-token">' + (method === 'page' ? 'Facebook user token' : 'Unified Login token') +
+      '</label><input type="password" id="meta-token" autocomplete="off" spellcheck="false">' +
+      '<button class="primary block" id="meta" data-method="' + method + '">Find my profile</button>' :
+      '<label class="field" for="google-file">Desktop client JSON</label><input id="google-file" type="file" accept=".json">' + google
+    html += '<div class="split block">' + (step || !test ? nav('← Back', step-1) : '<span></span>') +
+      (step < last ? nav('Next →', step+1, 'secondary') : '<button class="text-link" data-accounts>Accounts</button>') + '</div>'
   }
-  modal(
-    ig ? 'Connect Instagram' : method === 'test' ? 'Test the scheduler' : 'Connect YouTube',
-    '<button class="text-link block" data-accounts>← Accounts</button>' +
-      tabs +
-      '<div class="guide">' +
-      steps +
-      '</div>' +
-      form,
-  )
-  $('dialog').scrollTop = 0
+  modal(title, html)
+}
+
+function chooseInstagram({ nonce, profiles }) {
+  modal('Choose your Instagram profile',
+    '<p>Confirm the account for uploads. Your selection expires in two minutes. No post will be created.</p>' +
+    profiles.map(p => '<button class="secondary block" data-choice="' + esc(nonce) + '" data-id="' +
+      esc(p.id) + '">Connect ' + esc(p.name) + '</button>').join('') +
+    '<button class="text-link block" data-accounts>Cancel</button>')
+}
+
+function connectedModal(key) {
+  if (!state.accounts[key]) return accounts()
+  modal('Account connected', '<p>Check that <strong>' + esc(state.accounts[key].name) +
+    '</strong> is the account you want to use.</p><button class="primary block" data-test="' + key +
+    '">Review a ' + (key === 'youtube' ? 'private' : 'non-publishing') +
+    ' test</button><button class="text-link block" data-accounts>Manage accounts</button>')
 }
 function testModal(key) {
   const profile = state.accounts[key]
@@ -714,7 +733,7 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset
   try {
     if (b.id === 'accounts' || d.accounts != null) return accounts()
-    if (d.guide) return await guide(d.guide)
+    if (d.guide) return await guide(d.guide, Number(d.step ?? -1))
     if (d.test) return testModal(d.test)
     if (d.run) {
       b.disabled = true
@@ -748,29 +767,44 @@ document.addEventListener('click', async (e) => {
       await api('disconnect', { key: d.disconnect })
       await refresh()
       return accounts()
-    } else if (b.id === 'google') {
-      const file = $('google-file').files[0]
-      if (!file) throw Error('Select a Desktop OAuth JSON file first.')
-      let client
-      try {
-        client = JSON.parse(await file.text())
-      } catch {
-        throw Error('Invalid JSON. Choose the downloaded Desktop client file.')
+    } else if (b.id === 'forget-google') {
+      await api('forget-google', {})
+      await refresh()
+      return await guide('youtube')
+    } else if (b.id === 'google' || b.id === 'meta-login') {
+      const data = { analytics: $('reports')?.checked }
+      if ($('google-file')) {
+        const file = $('google-file').files[0]
+        if (!file || file.size > 65536) throw Error('Select the Desktop client JSON first.')
+        try { data.installed = JSON.parse(await file.text()).installed } catch {}
+        if (!data.installed) throw Error('Choose a Google Desktop app JSON file.')
       }
-      const result = await api('google', client)
+      b.disabled = true
+      const result = await api(b.id === 'google' ? 'google' : 'meta', data)
+      if (!video && !$('title').value && !$('caption').value) return location.assign(result.url)
       const fallback = document.createElement('a')
       fallback.href = result.url
       fallback.target = '_blank'
       fallback.rel = 'noreferrer'
       fallback.className = 'text-link'
-      fallback.textContent = 'If sign-in didn’t open, continue to Google ↗'
+      fallback.textContent = 'Continue sign-in in a new tab ↗'
       $('issue').replaceChildren(fallback)
+      b.disabled = false
       return window.open(result.url, '_blank', 'noopener')
     } else if (b.id === 'meta') {
+      const token = $('meta-token').value.trim()
+      if (!token) throw Error('Enter your Meta token first.')
+      $('meta-token').value = ''
       b.disabled = true
-      await api('instagram', { method: d.method, token: $('meta-token').value, id: $('meta-id').value })
+      const options = await api('instagram/profiles', { method: d.method, token })
+      if (b.isConnected) chooseInstagram(options)
+      else await api('instagram/cancel', { nonce: options.nonce })
+      return
+    } else if (d.choice) {
+      b.disabled = true
+      await api('instagram', { nonce: d.choice, id: d.id })
       await refresh()
-      return accounts()
+      return connectedModal('instagram')
     } else if (d.change) {
       if (
         d.change === 'delete' &&
@@ -778,6 +812,8 @@ document.addEventListener('click', async (e) => {
       )
         return
       const current = document.querySelector('[data-current]').dataset
+      const post = state.posts.find(p => p.id === current.current)
+      if (d.change === 'schedule' && post && !post.test && !confirmLive([post.kind], post.title)) return
       await api('change', {
         id: current.current,
         action: d.change,
@@ -803,6 +839,7 @@ document.addEventListener('click', async (e) => {
   }
 })
 $('dialog').onclose = () => {
+  cancelChoice()
   $('modal').innerHTML = ''
 }
 async function refresh() {
@@ -811,11 +848,16 @@ async function refresh() {
     const next = await api('state')
     if (seq !== loading) return
     const changed = JSON.stringify(next.accounts) !== JSON.stringify(state.accounts)
+    const first = !state.version
     state = next
+    if ((first || changed) && !customTargets && !video) {
+      $('youtube').checked = Boolean(state.accounts.youtube || !state.accounts.instagram)
+      $('instagram').checked = Boolean(state.accounts.instagram)
+    }
     $('online').classList.remove('off')
     $('online').textContent = 'Local'
     $('zone').textContent = state.zone.replaceAll('_', ' ')
-    if (changed && $('dialog').open && $('google-file')) accounts()
+    if (changed && $('dialog').open && ($('google') || $('meta-login'))) accounts()
     renderSchedule()
     renderList()
   } catch (err) {
@@ -831,8 +873,19 @@ function route() {
     $(a.dataset.page).hidden = a.dataset.page !== page
   }
   renderList()
+  if (hash === 'youtube-connected') {
+    connectedModal('youtube')
+    history.replaceState(null, '', '/')
+  }
+  if (hash.startsWith('choose-instagram?')) {
+    api('instagram/profiles', { nonce: hash.split('?')[1] }).then(chooseInstagram).catch(e => toast(e.message))
+    history.replaceState(null, '', '/')
+  }
   if (hash.startsWith('setup-')) {
-    guide(hash.slice(6)).catch((e) => toast(e.message))
+    const [method, error] = hash.slice(6).split('?')
+    guide(method).then(() => {
+      if (error) $('issue').textContent = decodeURIComponent(error)
+    }).catch((e) => toast(e.message))
     history.replaceState(null, '', '/')
   }
   if (hash.startsWith('accounts')) {

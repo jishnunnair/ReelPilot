@@ -20,7 +20,7 @@ $files = @(
 $sourceOnly = @(
     '.gitignore','.gitattributes','.github/workflows/test.yml','.github/workflows/release.yml',
     'README.md','LICENSE','CONTRIBUTING.md','SECURITY.md','CHANGELOG.md','RELEASING.md',
-    'Start ReelPilot.cmd','test/reelpilot.test.js','windows/build.ps1','windows/tools.ps1',
+    'Start ReelPilot.cmd','test/reelpilot.test.js','windows/build.ps1','windows/tools.ps1','publisher/api/meta.mjs',
     'windows/smoke.ps1','windows/setup.iss','windows/Launcher.cs','windows/Icon.cs'
 )
 function Copy-ReleaseFile([string]$From,[string]$To) {
@@ -43,6 +43,21 @@ foreach ($item in $files) {
 }
 foreach ($item in ($files + $sourceOnly)) {
     Copy-ReleaseFile (Join-Path $root $item) (Join-Path $source $item)
+}
+# Optional publisher setting. Only the public Desktop client ID can enter a binary build.
+if ($env:REELPILOT_GOOGLE_CLIENT_ID) {
+    if ($env:REELPILOT_GOOGLE_CLIENT_ID -cnotmatch '^[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$') {
+        throw 'Expected a Google Desktop OAuth client ID.'
+    }
+    $package = Get-Content -LiteralPath "$payload/app/package.json" -Raw | ConvertFrom-Json
+    $package | Add-Member -NotePropertyName googleDesktopClientId -NotePropertyValue $env:REELPILOT_GOOGLE_CLIENT_ID
+    $package | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$payload/app/package.json" -Encoding utf8
+}
+if ($env:REELPILOT_META_ORIGIN) {
+    if ($env:REELPILOT_META_ORIGIN -cnotmatch '^https://[a-z0-9.-]+$') {throw 'Expected an HTTPS origin with no path.'}
+    $package = Get-Content -LiteralPath "$payload/app/package.json" -Raw | ConvertFrom-Json
+    $package | Add-Member -NotePropertyName metaOrigin -NotePropertyValue $env:REELPILOT_META_ORIGIN
+    $package | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath "$payload/app/package.json" -Encoding utf8
 }
 Copy-ReleaseFile $nodeExe "$payload/runtime/node.exe"
 Copy-ReleaseFile "$nodeDir/LICENSE" "$payload/runtime/LICENSE.txt"

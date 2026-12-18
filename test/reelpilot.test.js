@@ -1,4 +1,6 @@
 import test from 'node:test'
+import { createHash } from 'node:crypto'
+import relay from '../publisher/api/meta.mjs'
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
@@ -314,7 +316,6 @@ test('Page setup checks permissions and stores only the matching Page token', as
     'pages_show_list',
     'pages_read_engagement',
     'instagram_basic',
-    'instagram_content_publish',
     'instagram_manage_insights',
   ]
   t.mock.method(globalThis, 'fetch', async (url) => {
@@ -324,9 +325,10 @@ test('Page setup checks permissions and stores only the matching Page token', as
       data: [{ access_token: 'page-test', instagram_business_account: { id: '1', username: 'one' } }],
     })
   })
-  await assert.rejects(instagramLogin('fake', '', 'page'), /instagram_manage_comments/)
-  grants.push('instagram_manage_comments')
+  await assert.rejects(instagramLogin('fake', '', 'page'), /instagram_content_publish/)
+  grants.push('instagram_content_publish')
   const a = await instagramLogin('fake', '', 'page')
+  assert.equal(a.comments, false)
   assert.equal(a.token, 'page-test')
   assert.equal(a.id, '1')
 })
@@ -350,7 +352,7 @@ test('Google rejects incomplete permission grants and accepts an authorized chan
       ],
     })
   })
-  await assert.rejects(googleFinish(login, 'fake'), /three YouTube permissions/)
+  await assert.rejects(googleFinish(login, 'fake'), /Allow YouTube uploads/)
   scope = new URL(login.url).searchParams.get('scope')
   assert.equal((await googleFinish(login, 'fake')).name, 'Studio')
 })
@@ -389,4 +391,101 @@ test('scheduled tests send only the bundled sample, request private YouTube visi
   await app.sync(true)
   assert.ok(app.state().posts.every((p) => !p.metrics))
   assert.throws(() => app.change({ id: app.state().posts[0].id, action: 'schedule' }), /Already tested/)
+})
+
+test('Now only publishes selected destinations and rejects stale profiles', async t => {
+  const { app, calls } = setup(t)
+  const data = { ...input, mode: 'now', destinations: ['youtube'] }
+  assert.throws(() => app.create({ ...data, profileIds: { youtube:'other' } }, 'a.mp4'), /changed/)
+  app.create(data,'a.mp4')
+  await app.tick()
+  assert.deepEqual(calls, ['youtube'])
+})
+
+test('local connection flow remembers only Google setup, validates state and consumes profile choices once', async t => {
+  const dir = temp(t)
+  const http = globalThis.fetch
+  const installed = {client_id:'example.apps.googleusercontent.com', client_secret:'private-value'}
+  let calls = 0
+  t.mock.method(globalThis,'fetch',async url => {
+    calls++
+    assert.ok(url.includes('assigned_instagram_accounts'))
+    return Response.json({data:[{id:'123',username:'one'}, {id:'456',username:'two'}]})
+  })
+  for (let pass=0;pass<2;pass++) {
+    const { server } = start({ port:0,dir,googleId:'',provider:{recent:async()=>[]} })
+    await once(server,'listening')
+    const origin = 'http://127.0.0.1:' + server.address().port
+    const get = async () => (await http(origin+'/api/state')).json()
+    const post = async (path, data={}) => (await http(origin+'/api/'+path, {
+      method:'POST',headers:{origin,'X-ReelPilot':'1'},body:JSON.stringify(data),
+    })).json()
+    try {
+      assert.equal((await get()).googleReady,Boolean(pass))
+      const google = await post('google',pass ? {analytics:true} : {installed})
+      const url = new URL(google.url)
+      assert.equal(url.origin,'https://accounts.google.com')
+      assert.equal(url.searchParams.get('scope').includes('yt-analytics'),Boolean(pass))
+      assert.ok(!google.url.includes(installed.client_secret))
+      const bad = await http(origin+'/oauth/google?state=stale&code=bad',{redirect:'manual'})
+      assert.match(bad.headers.get('location'),/expired/)
+      assert.equal(calls,0)
+      if (!pass) continue
+      await post('forget-google')
+      assert.equal((await get()).googleReady,false)
+      const token = 'dummy-token'
+      const options = await post('instagram/profiles',{method:'unified',token})
+      assert.ok(!JSON.stringify(options).includes(token))
+      assert.equal((await get()).accounts.instagram,undefined)
+      const choice = {id:'456',nonce:options.nonce}
+      assert.ok((await post('instagram',{...choice,nonce:'stale'})).error)
+      assert.equal((await post('instagram',choice)).ok,true)
+      assert.ok((await post('instagram',choice)).error)
+      const state = await get()
+      assert.equal(state.accounts.instagram.name,'@two')
+      assert.ok(!JSON.stringify(state).includes(token))
+      assert.equal(state.posts.length,0)
+    } finally {
+      server.close()
+      await once(server,'close')
+    }
+  }
+})
+
+test('publisher login binds Meta browser state and desktop verifier before exchanging code', async t => {
+  const env = { META_APP_ID:'123', META_CONFIG_ID:'456', META_APP_SECRET:'fake-test-key', REELPILOT_META_ORIGIN:'https://example.org' }
+  const previous = { ...process.env }
+  Object.assign(process.env,env)
+  t.after(() => { for(const key of Object.keys(env)) {
+    if(previous[key]===undefined) delete process.env[key]
+    else process.env[key]=previous[key]
+  }})
+  const run = async (url, headers={},body) => {
+    const res = {setHeader(k,v){this[k]=v},writeHead(status,h){this.location=h.Location},end(value){this.value=value}}
+    await relay({method:body?'POST':'GET', url, headers, body},res)
+    return res
+  }
+  const verifier = 'a'.repeat(43)
+  const start = await run('/api/meta?start='+createHash('sha256').update(verifier).digest('base64url'))
+  const auth = new URL(start.location)
+  assert.equal(auth.hostname,'www.facebook.com')
+  const cookie = start['Set-Cookie'].split(';')[0]
+  const finish = '/api/meta?code=temporary&state='+auth.searchParams.get('state')
+  assert.equal((await run(finish)).statusCode,400)
+  assert.equal((await run(finish+'bad',{cookie})).statusCode,400)
+  const { location } = await run(finish,{cookie})
+  assert.equal(new URL(location).origin,'http://127.0.0.1:4317')
+  assert.ok(!location.includes('temporary'))
+  const ticket = new URL(location).searchParams.get('ticket')
+  const headers = {'content-type':'application/json'}
+  let exchanges = 0
+  t.mock.method(globalThis,'fetch',async url=>{
+    exchanges++
+    assert.equal(new URL(url).searchParams.get('code'),'temporary')
+    return Response.json({access_token:'mock'})
+  })
+  assert.equal((await run('/api/meta',headers,{ticket,verifier:'b'.repeat(43)})).statusCode,400)
+  assert.equal(exchanges,0)
+  assert.equal(JSON.parse((await run('/api/meta',headers,{ticket,verifier})).value).token,'mock')
+  assert.equal(exchanges,1)
 })

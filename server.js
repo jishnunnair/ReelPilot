@@ -13,13 +13,13 @@ import {
 import { pipeline } from 'node:stream/promises'
 import { join, extname, resolve, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { openStore } from './src/store.js'
 import { engine } from './src/engine.js'
-import { googleLogin, googleFinish, instagramLogin } from './src/platforms.js'
+import { desktopClient, googleLogin, googleFinish, instagramProfiles } from './src/platforms.js'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
-const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
+const { version, googleDesktopClientId, metaOrigin } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const types = {
   '.js': 'text/javascript',
   '.html': 'text/html',
@@ -84,8 +84,39 @@ async function upload(req, store, app) {
   }
 }
 
-export function start({ port = 4317, dir = join(root, 'data'), provider } = {}) {
+function signInMessage(error) {
+  const message = error.message
+  if (/invalid_client|client_secret|client secret/i.test(message))
+    return 'Google could not verify this client. Choose a new Desktop app JSON file and sign in again.'
+  if (/accessNotConfigured|has not been used|disabled/i.test(message))
+    return 'Enable YouTube Data API v3 in the same Google project. Wait a few minutes, then sign in again.'
+  if (/invalid_grant/i.test(message)) return 'This sign-in expired. Start again from ReelPilot.'
+  if (/fetch failed|timed out/i.test(message)) return 'Could not reach Google. Check your internet connection and retry.'
+  if (/^Allow YouTube|^No channel found|^Google did not grant|^No access granted|^Sign-in canceled/.test(message))
+    return message
+  return 'Google could not complete sign-in. Check the selected project, channel and permissions.'
+}
+
+export function start({ port = 4317, dir = join(root, 'data'), provider,
+  relay = process.env.REELPILOT_META_ORIGIN || metaOrigin,
+  googleId = process.env.REELPILOT_GOOGLE_CLIENT_ID || googleDesktopClientId } = {}) {
   let store, app
+  const metaHost = port === 4317 && /^https:\/\/[a-z0-9.-]+$/.test(relay) ? relay : null
+  let metaLogin, choices, expire
+  function clearChoices() {
+    clearTimeout(expire)
+    choices = null
+  }
+  function stageProfiles(profiles) {
+    clearChoices()
+    if (!profiles.length) throw Error('No professional profile found. Check which Instagram account you shared with the app.')
+    choices = { nonce: randomUUID(), profiles }
+    expire = setTimeout(clearChoices, 120000).unref()
+    return { nonce: choices.nonce, profiles: profiles.map(({ id, name }) => ({ id, name })) }
+  }
+  function googleClient() {
+    return store.googleConfig.client || store.accounts.youtube || (googleId && { client_id: googleId })
+  }
   let login,
     stopping = false,
     uploads = 0
@@ -111,22 +142,49 @@ export function start({ port = 4317, dir = join(root, 'data'), provider } = {}) 
       const url = new URL(req.url, origin)
       const path = url.pathname
       if (req.method === 'GET') {
-        if (path === '/oauth/google') {
-          const pending = login
-          if (!pending || pending.until < Date.now() || pending.state !== url.searchParams.get('state'))
-            throw Error('Expired login. Please reconnect from Accounts.')
-          login = null
+        if (path === '/oauth/meta' && metaHost) {
+          const pending = metaLogin
           try {
-            if (!url.searchParams.has('code')) throw Error('Sign-in cancelled.')
-            app.account('youtube', await googleFinish(pending, url.searchParams.get('code')))
-            void app.sync()
-            res.writeHead(303, { Location: '/#accounts' })
-          } catch (e) {
-            res.writeHead(303, { Location: '/#accounts?' + encodeURIComponent(e.message) })
+            const ticket = url.searchParams.get('ticket')
+            if (!pending || pending.until < Date.now() || !ticket || ticket.length > 8192) throw Error()
+            const response = await fetch(metaHost + '/api/meta', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error',
+              signal: AbortSignal.timeout(25000), body: JSON.stringify({ ticket, verifier: pending.verifier }),
+            })
+            if (!response.ok) throw Error()
+            const profiles = await instagramProfiles((await response.json()).token, 'unified')
+            if (pending !== metaLogin || stopping) throw Error()
+            metaLogin = null
+            res.writeHead(303, { Location: '/#choose-instagram?' + stageProfiles(profiles).nonce })
+          } catch {
+            res.writeHead(303, { Location: '/#setup-instagram?Check%20the%20shared%20professional%20profile%20and%20try%20again.' })
           }
           return res.end()
         }
-        if (path === '/api/state') return json({ ...app.state(), version })
+        if (path === '/oauth/google') {
+          const pending = login
+          if (!pending || pending.until < Date.now() || pending.state !== url.searchParams.get('state')) {
+            res.writeHead(303, { Location: '/#setup-youtube?Sign-in%20expired.%20Start%20again.' })
+            return res.end()
+          }
+          if (pending.used) return json({ error: 'This sign-in is already in progress.' }, 400)
+          pending.used = true
+          try {
+            if (!url.searchParams.has('code')) throw Error('No access granted. If Google blocked you, add your email in Google Auth Platform → Audience → Test users.')
+            const channel = await googleFinish(pending, url.searchParams.get('code'))
+            if (login !== pending || stopping) throw Error('Sign-in canceled. Start again.')
+            app.account('youtube', channel)
+            void app.sync()
+            res.writeHead(303, { Location: '/#youtube-connected' })
+          } catch (e) {
+            res.writeHead(303, { Location: '/#setup-youtube?' + encodeURIComponent(signInMessage(e)) })
+          } finally {
+            if (login === pending) login = null
+          }
+          return res.end()
+        }
+        if (path === '/api/state') return json({ ...app.state(), version, metaHost,
+          googleReady: Boolean(googleClient()), googleSaved: Boolean(store.googleConfig.client) })
         if (path === '/CONNECT.md') return await sendFile(req, res, join(root, 'CONNECT.md'))
         if (path.startsWith('/video/')) {
           const post = store.all().find((x) => x.id === path.slice(7))
@@ -161,19 +219,56 @@ export function start({ port = 4317, dir = join(root, 'data'), provider } = {}) 
           return
         }
         if (path === '/api/google') {
+          const config = data.installed || googleClient()
+          if (!config) throw Error('Complete the one-time Google setup first.')
           login = {
-            ...googleLogin(data.installed, origin + '/oauth/google'),
+            ...googleLogin(config, origin + '/oauth/google', data.analytics === true),
             until: Date.now() + 600000,
+          }
+          if (data.installed) {
+            store.googleConfig.client = desktopClient(config)
+            store.saveAccounts()
           }
           return json({ url: login.url })
         }
+        if (path === '/api/forget-google') {
+          if (store.accounts.youtube) throw Error('Disconnect YouTube before removing this setup.')
+          login = null
+          delete store.googleConfig.client
+          store.saveAccounts()
+          return json({ ok: true })
+        }
+        if (path === '/api/meta' && metaHost) {
+          const verifier = randomBytes(32).toString('base64url')
+          metaLogin = { verifier, until: Date.now() + 600000 }
+          return json({ url: metaHost + '/api/meta?start=' + createHash('sha256').update(verifier).digest('base64url') })
+        }
+        if (path === '/api/instagram/profiles') {
+          if (data.nonce && choices?.nonce === data.nonce)
+            return json({ nonce: data.nonce, profiles: choices.profiles.map(({ id, name }) => ({ id, name })) })
+          if (data.nonce) throw Error('This choice expired. Connect again.')
+          try {
+            return json(stageProfiles(await instagramProfiles(data.token?.trim(), data.method)))
+          } catch (error) {
+            if (error.status) throw Error('Meta could not verify this token. Check its type, expiry and shared profile.')
+            throw error
+          }
+        }
+        if (path === '/api/instagram/cancel') {
+          if (data.nonce && choices?.nonce === data.nonce) clearChoices()
+          return json({ ok: true })
+        }
         if (path === '/api/instagram') {
-          app.account(
-            'instagram',
-            await instagramLogin(data.token?.trim(), data.id?.trim(), data.method),
-          )
+          const selected = choices && choices.nonce === data.nonce && choices.profiles.find(p => p.id === data.id)
+          if (!selected) throw Error('This choice expired. Connect again.')
+          clearChoices()
+          app.account('instagram', selected)
           void app.sync()
-        } else if (path === '/api/disconnect') app.account(data.key, null)
+        } else if (path === '/api/disconnect') {
+          if (data.key === 'youtube') login = null
+          if (data.key === 'instagram') { metaLogin = null; clearChoices() }
+          app.account(data.key, null)
+        }
         else if (path === '/api/change') app.change(data)
         else if (path === '/api/sync') void app.sync(true)
         else return json({ error: 'Not found.' }, 404)
@@ -193,6 +288,7 @@ export function start({ port = 4317, dir = join(root, 'data'), provider } = {}) 
     app = engine(store, provider)
     const timers = [setInterval(work, 10000), setInterval(sync, 5 * 60000)]
     server.once('close', () => {
+      clearChoices()
       timers.forEach(clearInterval)
       store.db.close()
     })

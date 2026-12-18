@@ -22,7 +22,7 @@ export function engine(store, provider = api, clock = Date.now) {
     const posts = all().sort((a, b) => b.created - a.created)
     const profiles = {}
     for (const [key, a] of Object.entries(accounts))
-      profiles[key] = { id: a.id, name: a.name, method: a.method }
+      profiles[key] = { id: a.id, name: a.name, method: a.method, analytics: a.analytics }
     return {
       posts,
       accounts: profiles,
@@ -46,7 +46,8 @@ export function engine(store, provider = api, clock = Date.now) {
     )
       throw Error('Choose a destination.')
     if (
-      !['smart', 'manual'].includes(mode) ||
+      !['smart', 'manual', 'now'].includes(mode) ||
+      (mode === 'now' && draft === true) ||
       (mode === 'manual' && (!Number.isSafeInteger(at) || at <= clock() || at > 8640000000000000))
     )
       throw Error('Choose a future date and time.')
@@ -66,7 +67,7 @@ export function engine(store, provider = api, clock = Date.now) {
         file,
         status: draft === true ? 'draft' : 'scheduled',
         account: account?.id,
-        at: mode === 'smart' ? slots[kind].at : at,
+        at: mode === 'smart' ? slots[kind].at : mode === 'now' ? clock() : at,
         mode,
       }
     })
