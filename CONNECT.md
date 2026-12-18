@@ -4,7 +4,14 @@ Open [Accounts](http://127.0.0.1:4317/#accounts) on your PC. Either account work
 
 **Posting once?** [YouTube Studio](https://studio.youtube.com/) → Create → Upload videos or [Instagram](https://www.instagram.com/) → Create lets you post directly. ReelPilot stays disconnected.
 
-**Automatic uploads**. If offered **Sign in with Google** or **Continue with Meta**, check the app, choose your intended profile and authorize on the provider’s site. The optional publisher service handles the Meta token during connection. Continue only if you trust its operator. Otherwise use **Start guided setup** below.
+## Quick sign-in
+
+1. Open **Accounts → Connect YouTube** or **Connect Instagram**.
+2. Sign in on Google or Meta and select your own channel or professional Instagram profile. Share only the profile you want. Meta may ask you to select a business portfolio.
+3. Review the permissions and approve if you recognize the app. For Instagram the publisher service shown in ReelPilot handles the sign-in token. Use it only if you trust its operator.
+4. Check the name in ReelPilot. If you shared several profiles, choose one. Select **Test upload** for a sample or **Choose a video** for your own post.
+
+**Setup required** means that the distributor has not enabled sign-in for that platform. Ask for a configured release or use **Start guided setup** to set up your own app below. Advanced options are under **Accounts → Help and settings**.
 
 ## YouTube
 
@@ -41,7 +48,7 @@ Open [Clients](https://console.cloud.google.com/auth/clients) → **Create clien
 
 Choose the downloaded JSON in ReelPilot. Client details are saved encrypted on this PC. Click **Sign in with Google** and choose your channel. Only approve an app and access you recognize.
 
-If blocked, check the test-user email. [Testing access usually expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Reconnect or get help** to sign in again. [YouTube may restrict new projects to private uploads](https://developers.google.com/youtube/v3/docs/videos/insert) until audited.
+If blocked, check the test-user email. [Testing access usually expires after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Use **Accounts → Manage** to sign in again. Use **Test upload** for a private video. Regular uploads request public visibility even in testing.
 
 ## Instagram without a Page
 

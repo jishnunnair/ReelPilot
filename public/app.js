@@ -160,6 +160,7 @@ function renderSchedule() {
   ).join('')
   const fallback = targets.filter((k) => !state.slots[k]?.count)
   const testing = targets.some((k) => state.slots[k]?.basis === 'testing')
+  const missing = [...new Set(targets.map(network))].filter(key => !state.accounts[key])
   $('schedule-info').innerHTML =
     smart && targets.length
       ? slots +
@@ -182,7 +183,11 @@ function renderSchedule() {
   $('hint').innerHTML = ready
     ? (mode === 'now' ? 'Publishes on the next queue check.' : 'Keep your PC awake and online.') +
       '<br>' + targets.map(k => esc(state.accounts[network(k)].name) + (k === 'trial' ? ' · Trial' : ' · Public')).join(' / ')
-    : '<button type="button" data-accounts>Connect accounts</button> to enable auto-publishing.'
+    : !targets.length ? 'Choose a destination.' :
+      missing.length === 1 && (missing[0] === 'youtube' ? state.googleReady : state.metaHost)
+        ? signInButton(missing[0], missing[0] === 'youtube' ? 'Connect YouTube' : 'Connect Instagram', 'text-link') +
+          (missing[0] === 'instagram' ? metaNotice() : '')
+        : '<button type="button" data-accounts>Connect accounts</button> to enable auto-publishing.'
 }
 function setFile(file) {
   if (file && !/\.(mp4|mov)$/i.test(file.name)) {
@@ -447,44 +452,47 @@ function modal(title, content) {
   if (!$('dialog').open) $('dialog').showModal()
   $('dialog').scrollTop = 0
 }
+function signInButton(key, label, style = 'secondary') {
+  const available = key === 'instagram' ? state.metaHost : state.googleReady
+  const action = available ? 'data-login' : 'data-guide'
+  return '<button type="button" class="' + style + '" ' + action + '="' + key + '">' +
+    label + icon('right', 15) + '</button>'
+}
+
 function accounts() {
   function line(key, label) {
     const account = state.accounts[key]
-    const actions = account
+    const ig = key === 'instagram'
+    const available = ig ? state.metaHost : state.googleReady
+    const hint = available ? (ig ? 'Creator or Business' : 'Sign in with Google') : 'Setup required'
+    const action = account
       ? '<button class="small" data-test="' + key + '">Test upload</button>'
-      : '<button class="secondary" data-guide="' + key + '">Connect ' + icon('right', 15) + '</button>'
-    return (
-      '<div class="account-line"><div class="row">' +
-      logo(key) +
-      '<div><h3>' +
-      label +
-      '</h3><small>' +
-      esc(account?.name || 'Not connected') +
-      '</small></div>' +
-      actions +
-      '</div>' +
-      (account
-        ? '<div class="split"><button class="text-link" data-guide="' +
-          key +
-          '">Reconnect or get help</button><button class="text-link" data-disconnect="' +
-          key +
-          '">Disconnect</button></div>'
-        : '') +
+      : signInButton(key, 'Connect ' + label)
+    return '<div class="account-line"><div class="row">' + logo(key) +
+      '<div><h3>' + label + '</h3><small class="' + (account ? 'connected' : '') + '">' +
+      esc(account?.name || hint) + '</small></div>' + action + '</div>' +
+      (account ? '<div class="split"><button class="text-link" data-guide="' + key +
+        '">Manage</button><button class="text-link" data-disconnect="' + key +
+        '">Disconnect</button></div>' : '') +
+      (ig && !account && available ? metaNotice() : '') +
       (state.syncErrors[key] ? '<p class="error">' + esc(state.syncErrors[key]) + '</p>' : '') +
       '</div>'
-    )
   }
-  modal(
-    'Accounts',
-    '<p class="description">Connect one account at a time. ReelPilot syncs recent posts and available comments. Connecting alone won’t publish anything.</p>' +
-      line('youtube', 'YouTube') +
-      line('instagram', 'Instagram') +
-      '<button class="text-link block" data-guide="test">' +
-      icon('info', 16) +
-      'How to test automatic uploads</button>' +
-      '<p class="description">Never enter a password here. Keep client files and tokens private. Disconnect removes local access. To revoke permissions, also remove the app in Google or Meta settings.</p>' +
-      '<div class="end"><small>ReelPilot v' + esc(state.version) + '</small><button class="small" id="stop">Stop local server</button></div>',
-  )
+  modal('Accounts',
+    '<p class="description">Sign in to your own account. Nothing gets posted when you connect.</p>' +
+    line('youtube', 'YouTube') + line('instagram', 'Instagram') +
+    '<details><summary>Help and settings</summary><div class="account-help">' +
+    '<button class="text-link" data-guide="youtube">YouTube settings</button>' +
+    '<button class="text-link" data-guide="instagram">Instagram settings</button>' +
+    '<button class="text-link" data-guide="test">How to test uploads</button></div>' +
+    '<p class="description">ReelPilot saves access on this PC and syncs recent posts and available comments. Disconnect pauses scheduled uploads. Revoke access in Google or Meta settings.</p>' +
+    '<div class="end"><small>ReelPilot v' + esc(state.version) +
+    '</small><button class="small" id="stop">Stop local server</button></div></details>')
+}
+
+function metaNotice() {
+  return '<small class="provider-note">Sign-in goes through ' + esc(state.metaHost) +
+    '. Continue only if you trust this service.</small>'
 }
 
 // Render the same narrowly formatted steps that ship in the GitHub guide.
@@ -515,47 +523,48 @@ async function guide(method, step = -1) {
   const chapter = guideText.split('\n## ').find(section => section.startsWith(chapters[method] + '\n'))
   const steps = chapter.split('\n### ').slice(1)
   const last = steps.length - 1
+  if (step === 'last') step = last
   const ig = method === 'unified' || method === 'page'
   const test = method === 'test'
   const key = ig ? 'instagram' : method
-  const ready = ig ? method === 'unified' && state.metaHost : state.googleReady
+  const ready = ig ? state.metaHost : state.googleReady
   const title = test ? 'Test the scheduler' : ig ? 'Connect Instagram' : 'Connect YouTube'
   const nav = (label, n, style = 'text-link') =>
     '<button class="' + style + '" data-guide="' + method + '" data-step="' + n + '">' + label + '</button>'
   let html = '<button class="text-link block" data-accounts>← Accounts</button>'
-  if (ig) html += '<div class="modes"><button data-guide="unified" aria-pressed="' +
-    (method === 'unified') + '">Without a Page</button><button data-guide="page" aria-pressed="' +
-    (method === 'page') + '">With a Page</button></div>'
-  const google = '<label class="permission"><input type="checkbox" id="reports"' +
+  const reports = '<label class="permission"><input type="checkbox" id="reports"' +
     (state.accounts.youtube?.analytics ? ' checked' : '') +
-    '>Include watch reports (optional, needs YouTube Analytics API)</label>' +
-    '<button class="primary block" id="google">Sign in with Google</button>'
+    '>Include optional YouTube Analytics reports</label>'
+  const google = reports + '<button class="primary block" data-login="youtube">Sign in with Google</button>'
   if (test && step < 0) step = 0
   if (step < 0) {
-    if (state.accounts[key]) html += '<p class="description">Currently connected to <strong>' +
-      esc(state.accounts[key].name) + '</strong>. Switching profiles moves pending posts to drafts.</p>'
+    const account = state.accounts[key]
+    if (account) html += '<p>Connected to <strong>' + esc(account.name) +
+      '</strong>. Switching accounts moves pending posts to drafts.</p>'
     if (ready) {
-      html += ig ? '<p>Choose just the professional account you want to share. The publisher’s service at <strong>' +
-        esc(state.metaHost) + '</strong> handles the sign-in token. Continue only if you trust it.</p>' +
-        '<button class="primary block" id="meta-login">Continue with Meta</button>' :
-        '<p>Choose your YouTube channel on Google. Allow uploads and read access for channel details, posts and comments.</p>' + google
-      html += '<div class="row">' + nav('View setup steps', 0) +
-        (ig ? nav('Use a token', last) : nav('Use a different file', last)) + '</div>'
-      if (!ig && state.googleSaved && !state.accounts.youtube)
-        html += '<button class="text-link" id="forget-google">Forget saved Google setup</button>'
+      html += ig ? '<p>Approve the Creator or Business profile you want to connect. Share only that profile.</p>' +
+        signInButton('instagram', 'Continue with Instagram', 'primary block') + metaNotice() :
+        '<p>Choose your channel on Google and approve uploads and read access.</p>' + google
     } else {
-      html += '<p>' + (ig ? (method === 'unified'
-        ? 'Use your Creator or Business account. Automatic uploads need a Meta app with Unified Login and a business portfolio.'
-        : 'Use a professional profile linked to a Facebook Page you manage. You’ll need a Meta app and a Facebook user token.')
-        : 'Set up Google once for automatic uploads. ReelPilot remembers the setup file on this PC for future sign-ins.') +
-        '</p>' + nav('Start guided setup', 0, 'primary block') +
-        nav(ig ? 'I already have a token' : 'I have a Google JSON file', last, 'text-link block')
+      html += '<p>This build needs a one-time ' + (ig ? 'Instagram' : 'YouTube') +
+        ' setup for automatic uploads.</p>' +
+        '<p class="description">If you run your own copy, use the setup guide. Otherwise ask the publisher for a sign-in enabled release.</p>' +
+        nav('Start guided setup', 0, 'primary block')
     }
-    html += '<div class="manual-link"><strong>Just want to post once?</strong><p class="description">' +
-      (ig ? 'Choose Create on Instagram.' : 'Choose Create → Upload videos in YouTube Studio.') +
-      ' This leaves ReelPilot disconnected.</p><a class="text-link" target="_blank" rel="noreferrer" href="' +
-      (ig ? 'https://www.instagram.com/">Open Instagram' : 'https://studio.youtube.com/">Open YouTube Studio') + ' ↗</a></div>'
+    html += '<details class="advanced"><summary>Advanced settings</summary><div class="account-help">' +
+      (ready ? nav('View setup guide', 0) : '') +
+      (ig ? '<button class="text-link" data-guide="unified" data-step="last">Use a Unified Login token</button>' +
+        '<button class="text-link" data-guide="page" data-step="0">Use a linked Facebook Page</button>' +
+        '<button class="text-link" data-guide="page" data-step="last">Use a Facebook user token</button>' :
+        nav('Use a Google JSON file', last) +
+        (state.googleSaved && !account ? '<button class="text-link" id="forget-google">Forget saved Google setup</button>' : '')) +
+      '</div></details>' +
+      '<div class="manual-link"><a class="text-link" target="_blank" rel="noreferrer" href="' +
+      (ig ? 'https://www.instagram.com/">Post manually on Instagram' : 'https://studio.youtube.com/">Post manually in YouTube Studio') + ' ↗</a></div>'
   } else {
+    if (ig) html += '<div class="modes"><button data-guide="unified" data-step="0" aria-pressed="' +
+      (method === 'unified') + '">Without a Page</button><button data-guide="page" data-step="0" aria-pressed="' +
+      (method === 'page') + '">With a Page</button></div>'
     const [name, ...lines] = steps[step].trim().split('\n')
     html += '<div class="guide walk"><small>Step ' + (step + 1) + ' of ' + steps.length +
       '</small><h3>' + esc(name) + '</h3>' + lines.filter(Boolean).map(line =>
@@ -582,10 +591,12 @@ function chooseInstagram({ nonce, profiles }) {
 
 function connectedModal(key) {
   if (!state.accounts[key]) return accounts()
-  modal('Account connected', '<p>Check that <strong>' + esc(state.accounts[key].name) +
-    '</strong> is the account you want to use.</p><button class="primary block" data-test="' + key +
-    '">Review a ' + (key === 'youtube' ? 'private' : 'non-publishing') +
-    ' test</button><button class="text-link block" data-accounts>Manage accounts</button>')
+  modal((key === 'youtube' ? 'YouTube' : 'Instagram') + ' connected',
+    '<div class="row">' + logo(key) + '<div><h3>' + esc(state.accounts[key].name) +
+    '</h3><small class="connected">Ready to post</small></div></div>' +
+    '<button class="primary block" data-create>Choose a video</button>' +
+    '<div class="split block"><button class="text-link" data-test="' + key +
+    '">Test upload</button><button class="text-link" data-accounts>Manage accounts</button></div>')
 }
 function testModal(key) {
   const profile = state.accounts[key]
@@ -733,7 +744,13 @@ document.addEventListener('click', async (e) => {
   const d = b.dataset
   try {
     if (b.id === 'accounts' || d.accounts != null) return accounts()
-    if (d.guide) return await guide(d.guide, Number(d.step ?? -1))
+    if (d.guide) return await guide(d.guide, d.step === 'last' ? 'last' : Number(d.step ?? -1))
+    if (d.create != null) {
+      $('dialog').close()
+      location.hash = 'create'
+      if (!video) $('file').click()
+      return
+    }
     if (d.test) return testModal(d.test)
     if (d.run) {
       b.disabled = true
@@ -771,8 +788,8 @@ document.addEventListener('click', async (e) => {
       await api('forget-google', {})
       await refresh()
       return await guide('youtube')
-    } else if (b.id === 'google' || b.id === 'meta-login') {
-      const data = { analytics: $('reports')?.checked }
+    } else if (d.login) {
+      const data = { analytics: $('reports')?.checked ?? state.accounts.youtube?.analytics === true }
       if ($('google-file')) {
         const file = $('google-file').files[0]
         if (!file || file.size > 65536) throw Error('Select the Desktop client JSON first.')
@@ -780,7 +797,8 @@ document.addEventListener('click', async (e) => {
         if (!data.installed) throw Error('Choose a Google Desktop app JSON file.')
       }
       b.disabled = true
-      const result = await api(b.id === 'google' ? 'google' : 'meta', data)
+      const result = await api(d.login === 'youtube' ? 'google' : 'meta', data)
+      b.disabled = false
       if (!video && !$('title').value && !$('caption').value) return location.assign(result.url)
       const fallback = document.createElement('a')
       fallback.href = result.url
@@ -788,8 +806,8 @@ document.addEventListener('click', async (e) => {
       fallback.rel = 'noreferrer'
       fallback.className = 'text-link'
       fallback.textContent = 'Continue sign-in in a new tab ↗'
+      if (!$('dialog').open) accounts()
       $('issue').replaceChildren(fallback)
-      b.disabled = false
       return window.open(result.url, '_blank', 'noopener')
     } else if (b.id === 'meta') {
       const token = $('meta-token').value.trim()
@@ -857,7 +875,7 @@ async function refresh() {
     $('online').classList.remove('off')
     $('online').textContent = 'Local'
     $('zone').textContent = state.zone.replaceAll('_', ' ')
-    if (changed && $('dialog').open && ($('google') || $('meta-login'))) accounts()
+    if (changed && $('dialog').open && document.querySelector('#modal [data-login]')) accounts()
     renderSchedule()
     renderList()
   } catch (err) {
@@ -873,8 +891,8 @@ function route() {
     $(a.dataset.page).hidden = a.dataset.page !== page
   }
   renderList()
-  if (hash === 'youtube-connected') {
-    connectedModal('youtube')
+  if (hash === 'youtube-connected' || hash === 'instagram-connected') {
+    connectedModal(hash.split('-')[0])
     history.replaceState(null, '', '/')
   }
   if (hash.startsWith('choose-instagram?')) {

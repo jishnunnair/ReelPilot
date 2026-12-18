@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { start } from '../server.js'
+import { start, instagramDestination } from '../server.js'
 import { openStore } from '../src/store.js'
 import { engine } from '../src/engine.js'
 import { hour, recommend } from '../src/schedule.js'
@@ -488,4 +488,83 @@ test('publisher login binds Meta browser state and desktop verifier before excha
   assert.equal(exchanges,0)
   assert.equal(JSON.parse((await run('/api/meta',headers,{ticket,verifier})).value).token,'mock')
   assert.equal(exchanges,1)
+})
+
+test('Meta approval connects a single profile, requires a choice for multiple profiles or account changes', () => {
+  const profile = { id: '42', name: '@creator', token: 'mock' }
+  const second = { id: '43', name: '@other', token: 'other-mock' }
+  const connected = []
+  const finish = (profiles, current) => instagramDestination(profiles, current,
+    a => connected.push(a.id), () => ({ nonce: 'pending' }))
+  assert.equal(finish([profile]), '/#instagram-connected')
+  assert.equal(finish([profile], '42'), '/#instagram-connected')
+  assert.equal(finish([second], '42'), '/#choose-instagram?pending')
+  assert.equal(finish([profile,second]), '/#choose-instagram?pending')
+  assert.deepEqual(connected,['42','42'])
+})
+
+test('shared app ID starts clean on each PC and keeps Google grants, Instagram profiles and posts separate', async t => {
+  const dirs = [temp(t), temp(t)]
+  const http = globalThis.fetch
+  const googleId = 'shared.apps.googleusercontent.com'
+  const provider = { recent: async () => [] }
+  const launch = async dir => {
+    const running = start({ dir, port:0, googleId, provider })
+    const { server } = running
+    await once(server,'listening')
+    const origin = 'http://127.0.0.1:' + server.address().port
+    return {
+      app: running.app,
+      state: async () => (await http(origin + '/api/state')).json(),
+      login: async () => (await http(origin + '/api/google', {
+        method:'POST',headers:{origin,'X-ReelPilot':'1'},body:'{}'
+      })).json(),
+      finish: async (state, code) => (await http(origin + '/oauth/google?' +
+        new URLSearchParams({state,code}), {redirect:'manual'})).headers.get('location'),
+      close: async () => { server.close(); await once(server,'close') },
+    }
+  }
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (url.startsWith('https://oauth2.googleapis.com/token')) {
+      assert.equal(opts.body.get('client_id'), googleId)
+      assert.equal(opts.body.has('client_secret'),false)
+      const user = opts.body.get('code')
+      return Response.json({refresh_token:'refresh-'+user,access_token:user})
+    }
+    assert.ok(url.startsWith('https://www.googleapis.com/youtube/v3/channels'))
+    const id = opts.headers.Authorization.slice(7)
+    return Response.json({items:[{id,snippet:{title:id},contentDetails:{relatedPlaylists:{uploads:id}}}]})
+  })
+  const [a,b] = await Promise.all(dirs.map(launch))
+  try {
+    for (const pc of [a,b]) {
+      const s = await pc.state()
+      assert.equal(s.googleReady,true)
+      assert.deepEqual(s.accounts,{})
+      assert.deepEqual(s.posts,[])
+    }
+    const stateFor = async pc => new URL((await pc.login()).url).searchParams.get('state')
+    const first = await stateFor(a), second = await stateFor(b)
+    assert.notEqual(first,second)
+    assert.match(await b.finish(first,'alice'),/expired/)
+    assert.equal(await a.finish(first,'alice'),'/#youtube-connected')
+    a.app.account('instagram',{id:'ia',name:'@alice',token:'ig-private-alice'})
+    a.app.create({...input,draft:true},'alice-video.mp4')
+    assert.deepEqual((await b.state()).accounts,{})
+    assert.deepEqual((await b.state()).posts,[])
+    assert.equal(await b.finish(second,'bob'),'/#youtube-connected')
+    b.app.account('instagram',{id:'ib',name:'@bob',token:'ig-private-bob'})
+    assert.doesNotMatch(JSON.stringify(await b.state()), /alice|ig-private|refresh-/)
+    assert.doesNotMatch(JSON.stringify(await a.state()), /bob|ig-private|refresh-/)
+  } finally {
+    await Promise.all([a.close(),b.close()])
+  }
+  for (const [i,user] of ['alice','bob'].entries()) {
+    const store = openStore(dirs[i])
+    try {
+      assert.equal(store.accounts.youtube.refresh_token,'refresh-'+user)
+      assert.equal(store.accounts.instagram.token,'ig-private-'+user)
+      assert.equal(store.all().length,i ? 0 : 3)
+    } finally { store.db.close() }
+  }
 })

@@ -759,6 +759,31 @@ summary {
 .account-line .split {
   font-size: 13px;
 }
+#modal .account-line .row {
+  padding: 14px 0 6px;
+}
+.account-help {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: 15px 0 6px;
+}
+.provider-note {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 9px;
+  overflow-wrap: anywhere;
+}
+.row small.connected {
+  color: #097a55;
+}
+.connected::before {
+  content: '✓ ';
+}
+@media (max-width: 455px) {
+  .account-line .row .secondary { width: 100%; }
+}
 .guide {
   margin: 18px 0;
   border: 1px solid var(--line);

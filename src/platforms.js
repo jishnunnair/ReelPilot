@@ -107,6 +107,8 @@ export async function instagramProfiles(token, method) {
       { fields: 'id,username', limit: 100 },
       token,
     )
+    if (!Array.isArray(assigned.data) || assigned.data.some(p => !p.id || !p.username))
+      throw Error('Meta could not identify the shared profile. Review your Instagram permissions.')
     return assigned.data.map(p => ({ token, id: p.id, name:'@'+p.username, method }))
   }
   if (method !== 'page') throw Error('Choose an Instagram connection method.')

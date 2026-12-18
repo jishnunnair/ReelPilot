@@ -97,6 +97,15 @@ function signInMessage(error) {
   return 'Google could not complete sign-in. Check the selected project, channel and permissions.'
 }
 
+export function instagramDestination(profiles, currentId, connect, choose) {
+  const [only] = profiles
+  if (profiles.length === 1 && only.id && only.name && (!currentId || only.id === currentId)) {
+    connect(only)
+    return '/#instagram-connected'
+  }
+  return '/#choose-instagram?' + choose(profiles).nonce
+}
+
 export function start({ port = 4317, dir = join(root, 'data'), provider,
   relay = process.env.REELPILOT_META_ORIGIN || metaOrigin,
   googleId = process.env.REELPILOT_GOOGLE_CLIENT_ID || googleDesktopClientId } = {}) {
@@ -106,6 +115,12 @@ export function start({ port = 4317, dir = join(root, 'data'), provider,
   function clearChoices() {
     clearTimeout(expire)
     choices = null
+  }
+  function connectInstagram(profile) {
+    app.account('instagram', profile)
+    metaLogin = null
+    clearChoices()
+    void app.sync()
   }
   function stageProfiles(profiles) {
     clearChoices()
@@ -155,7 +170,8 @@ export function start({ port = 4317, dir = join(root, 'data'), provider,
             const profiles = await instagramProfiles((await response.json()).token, 'unified')
             if (pending !== metaLogin || stopping) throw Error()
             metaLogin = null
-            res.writeHead(303, { Location: '/#choose-instagram?' + stageProfiles(profiles).nonce })
+            const location = instagramDestination(profiles, store.accounts.instagram?.id, connectInstagram, stageProfiles)
+            res.writeHead(303, { Location: location })
           } catch {
             res.writeHead(303, { Location: '/#setup-instagram?Check%20the%20shared%20professional%20profile%20and%20try%20again.' })
           }
@@ -238,7 +254,9 @@ export function start({ port = 4317, dir = join(root, 'data'), provider,
           store.saveAccounts()
           return json({ ok: true })
         }
-        if (path === '/api/meta' && metaHost) {
+        if (path === '/api/meta') {
+          if (!metaHost) throw Error('The publisher hasn’t enabled Instagram sign-in yet.')
+          clearChoices()
           const verifier = randomBytes(32).toString('base64url')
           metaLogin = { verifier, until: Date.now() + 600000 }
           return json({ url: metaHost + '/api/meta?start=' + createHash('sha256').update(verifier).digest('base64url') })
@@ -261,9 +279,7 @@ export function start({ port = 4317, dir = join(root, 'data'), provider,
         if (path === '/api/instagram') {
           const selected = choices && choices.nonce === data.nonce && choices.profiles.find(p => p.id === data.id)
           if (!selected) throw Error('This choice expired. Connect again.')
-          clearChoices()
-          app.account('instagram', selected)
-          void app.sync()
+          connectInstagram(selected)
         } else if (path === '/api/disconnect') {
           if (data.key === 'youtube') login = null
           if (data.key === 'instagram') { metaLogin = null; clearChoices() }

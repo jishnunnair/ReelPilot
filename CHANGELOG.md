@@ -1,5 +1,14 @@
 # ReelPilot releases
 
+## v1.2.0 · 2026-12-18
+
+- Connect YouTube and Instagram directly from Accounts on a configured release. Developer options are under Help and settings.
+- A single approved Instagram profile connects automatically. Select a profile if you shared several or are switching accounts.
+- Choose a video or test the upload after connecting. Signing in alone never submits a new post.
+- Added simulated tests for separate users, local queues and account changes.
+
+Publisher registration and approvals are required for public sign-in. This release includes no personal logins. The default packages use personal setup. Windows builds are unsigned.
+
 ## v1.1.0 · 2026-12-18
 
 - Follow guided account setup or open YouTube Studio and Instagram to post manually.

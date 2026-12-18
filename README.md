@@ -2,12 +2,12 @@
 
 A free, local scheduler for a personal YouTube channel and Instagram professional account. Select one video, enter a title and schedule a Short, a Reel and an optional separate Trial Reel. ReelPilot keeps one copy of the video on disk and tracks each destination independently.
 
-**v1.1.0 · MIT license · Windows x64 installer · Cross-platform source · No subscription or telemetry**
+**v1.2.0 · MIT license · Windows x64 installer · Cross-platform source · No subscription or telemetry**
 
 ## Install on Windows
 
-1. Open the repository’s **Releases** section and download `ReelPilot-1.1.0-windows-x64-setup.exe`. The installer includes Node.js and runs for your Windows user. It targets Windows 10 and 11 x64 with .NET Framework 4.8.
-2. Verify the download against the release’s `SHA256SUMS.txt` with `Get-FileHash .\ReelPilot-1.1.0-windows-x64-setup.exe -Algorithm SHA256`. The installer and launcher are unsigned. Windows may show an unknown publisher warning. Only run builds you trust.
+1. Open the repository’s **Releases** section and download `ReelPilot-1.2.0-windows-x64-setup.exe`. The installer includes Node.js and runs for your Windows user. It targets Windows 10 and 11 x64 with .NET Framework 4.8.
+2. Verify the download against the release’s `SHA256SUMS.txt` with `Get-FileHash .\ReelPilot-1.2.0-windows-x64-setup.exe -Algorithm SHA256`. The installer and launcher are unsigned. Windows may show an unknown publisher warning. Only run builds you trust.
 3. Run setup, then open **ReelPilot** from Start. It opens your default browser on [127.0.0.1:4317](http://127.0.0.1:4317). If you prefer the portable ZIP, extract it fully and run **ReelPilot.exe**. Keep the runtime and app directories together.
 4. Open **Accounts → Connect** for the [account walkthrough](CONNECT.md). Try **Save draft** before connecting, or select **Test upload** on a connected account.
 
@@ -32,10 +32,14 @@ Stop with **Accounts → Stop local server** or Ctrl+C in the terminal. Reopen t
 
 ## Connect and verify uploads
 
+On a release with sign-in enabled, open **Accounts**, choose **Connect YouTube** or **Connect Instagram**, select your account on the provider’s website and approve access. Check the connected name before choosing a video. Instagram requires a professional account.
+
+Each new Windows profile starts disconnected. A release contains no personal sign-ins, queues or creator videos. The installer and portable build on the same Windows user account share its existing profile. Use separate Windows accounts on a shared PC. Anyone using your unlocked session may have access to connected accounts.
+
 **[Follow the complete setup tutorial](CONNECT.md)** or open **Accounts → Connect** in the app. The default release uses your own developer setup. A [publisher-configured release](RELEASING.md#optional-publisher-sign-in) can offer sign-in directly. Never share tokens, client files or the data folder.
 
 - [YouTube](CONNECT.md#youtube) uses a Google Desktop OAuth client and the YouTube Data API. Watch reports via the Analytics API are optional.
-- [Instagram without a Page](CONNECT.md#instagram-without-a-page) uses a compatible Meta Unified Login system-user token with a business portfolio. Choose your username after sign-in or after entering your own token. Shared login requires a separately deployed service.
+- [Instagram without a Page](CONNECT.md#instagram-without-a-page) uses a compatible Meta Unified Login system-user token with a business portfolio. A single shared profile connects after approval. Multiple profiles and manual tokens require choosing a username. Shared login requires a separately deployed service.
 - [Instagram with a Page](CONNECT.md#instagram-with-a-page) uses a Facebook user token to discover the Page linked to the professional account and retrieve its Page token.
 - [Test the scheduler](CONNECT.md#test-the-scheduler) with the included six-second SMPTE color bars and silent audio, generated with FFmpeg. **Accounts → Test upload → Schedule test** sends only this clip after two minutes. YouTube receives a private video. Meta receives an unpublished container. Results stay in Queue and do not influence analytics or scheduling.
 
@@ -55,7 +59,7 @@ The app checks for due analytics work every five minutes. Recent posts refresh a
 
 Insights include available views, reach, likes, shares, saves, watch time, subscriber changes, comment counts and up to ten recent top-level comments. Availability and reporting delays vary. Missing metrics are omitted. No paid AI or external model is required.
 
-The data directory contains the SQLite database, a key and video copies. Tokens are encrypted using AES-GCM with a key kept on the same computer. Anyone with read access to the entire folder could recover them. Posts, comments and videos are stored locally without encryption. Use a trusted machine and protect the folder. Disconnecting removes active local credentials and pauses scheduled uploads. To remove remembered Google client settings too, disconnect and choose **Connect → Forget saved Google setup**. Revoke provider access in the platform settings as needed.
+The data directory contains the SQLite database, a key and video copies. Tokens are encrypted using AES-GCM with a key kept on the same computer. Anyone with read access to the entire folder could recover them. Posts, comments and videos are stored locally without encryption. Use a trusted machine and protect the folder. Disconnecting removes active local credentials and pauses scheduled uploads. To remove remembered Google client settings too, disconnect and choose **Help and settings → YouTube settings → Advanced settings → Forget saved Google setup**. Revoke provider access in the platform settings as needed.
 
 **Remove locally** deletes the chosen record and releases its local video when the last reference is gone. It does not delete anything online. Platform history can reappear on import. To clear all local data, stop ReelPilot and remove the data folder after saving any wanted files.
 
