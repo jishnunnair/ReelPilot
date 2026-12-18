@@ -1,0 +1,9 @@
+.env*
+.git
+.gitignore
+*.key
+*.pem
+*.sqlite*
+*.mp4
+*.mov
+*.log

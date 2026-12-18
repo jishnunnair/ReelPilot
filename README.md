@@ -1,5 +1,7 @@
 # ReelPilot
 
+[Website](https://reelpilot-amber.vercel.app/) · [Privacy](https://reelpilot-amber.vercel.app/privacy) · [Terms](https://reelpilot-amber.vercel.app/terms) · [Data deletion](https://reelpilot-amber.vercel.app/delete-data)
+
 A free, local scheduler for a personal YouTube channel and Instagram professional account. Select one video, enter a title and schedule a Short, a Reel and an optional separate Trial Reel. ReelPilot keeps one copy of the video on disk and tracks each destination independently.
 
 **v1.2.0 · MIT license · Windows x64 installer · Cross-platform source · No subscription or telemetry**
