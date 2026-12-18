@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="154" viewBox="0 0 260 154">
+<defs>
+<linearGradient id="back" x2="0.8" y2="1"><stop stop-color="#d4caff"/><stop offset="1" stop-color="#9281ed"/></linearGradient>
+<linearGradient id="front" x1=".1" x2=".75" y2="1"><stop stop-color="#ffb779"/><stop offset=".47" stop-color="#ff8251"/><stop offset="1" stop-color="#ff472b"/></linearGradient>
+<linearGradient id="edge" x2=".6" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#fff3e8"/></linearGradient>
+<filter id="s" x="-60%" y="-60%" width="220%" height="250%"><feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#7a3722" flood-opacity=".16"/></filter>
+<filter id="p" x="-60%" y="-60%" width="220%" height="250%"><feDropShadow dx="1" dy="3" stdDeviation="2" flood-color="#ae3300" flood-opacity=".35"/></filter>
+</defs>
+<path d="M6 90q27 20 47 7c22-14-5-27-8-13q-3 20 38 14M182 105q38 6 39-10t-12-6q-5 12 19 15l21-5" fill="none" stroke="#f69b78" stroke-linecap="round" stroke-width="1.7" stroke-dasharray="4 5"/>
+<g filter="url(#s)"><g transform="rotate(-15 110 77)">
+<rect x="68" y="26" width="89" height="94" rx="15" fill="url(#edge)"/>
+<rect x="73" y="31" width="79" height="79" rx="11" fill="url(#back)"/>
+<circle cx="95" cy="52" r="8" fill="#fff9ee"/>
+<path d="m73 94 20-20q6-6 12 0l10 8 37-26v43q0 11-11 11H84q-11 0-11-11" fill="#f2edff" opacity=".8"/></g></g>
+<g filter="url(#s)"><g transform="rotate(10 146 87)">
+<rect x="93" y="45" width="104" height="78" rx="16" fill="#ffe1d4"/>
+<rect x="93" y="43" width="104" height="78" rx="16" fill="url(#edge)"/>
+<rect x="98" y="48" width="94" height="68" rx="12" fill="url(#front)"/>
+<path d="M100 65q1-15 15-15h59" fill="none" stroke="#ffe4bc" opacity=".6" stroke-width="1.7"/>
+<path filter="url(#p)" d="M134 69q0-5 5-3l23 13q5 3 0 6l-23 13q-5 2-5-3Z" fill="white"/>
+</g></g>
+<path fill="#ffac36" d="M201 17q1 15 13 16-12 2-13 16-2-14-14-16 12-2 14-16M60 109q1 9 9 10-8 1-9 10-1-9-9-10 8-1 9-10"/>
+<path stroke="#ff7348" stroke-linecap="round" stroke-width="3" d="m52 56-8-3m13-5-5-9m158 35 8-3"/>
+</svg>

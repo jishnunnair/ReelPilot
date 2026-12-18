@@ -1,0 +1,14 @@
+{
+  "name": "reelpilot-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first scheduler for YouTube Shorts and Instagram Reels",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/reelpilot.test.js",
+    "build:windows": "pwsh -NoProfile -File windows/build.ps1"
+  }
+}

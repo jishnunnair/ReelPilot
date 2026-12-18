@@ -1,0 +1,46 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test the clean source
+        shell: pwsh
+        run: ./windows/build.ps1
+      - name: Install, restart, uninstall and run portable
+        shell: pwsh
+        run: ./windows/smoke.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/${{ github.ref_name }}/*
+          if-no-files-found: error
+  draft:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release
+      - name: Verify files and prepare draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          awk '/^## / { if (++section > 1) exit } section == 1' CHANGELOG.md > notes.md
+          grep -F "## $GITHUB_REF_NAME " notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --draft --title "ReelPilot $GITHUB_REF_NAME" --notes-file notes.md

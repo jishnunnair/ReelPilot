@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ReelPilot · Local scheduler</title>
+    <link rel="icon" href="/wing.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="#create"><img src="/wing.svg" alt="" />ReelPilot</a>
+        <nav>
+          <a href="#create" data-page="create"><i data-icon="pen"></i>Create</a
+          ><a href="#queue" data-page="queue"
+            ><i data-icon="layers"></i>Queue<span id="badge" hidden></span></a
+          ><a href="#analytics" data-page="analytics"><i data-icon="chart"></i>Analytics</a>
+        </nav>
+        <div class="tools">
+          <span class="local" id="online">Local</span
+          ><button class="secondary" id="accounts"><i data-icon="users"></i>Accounts</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section id="create">
+        <div class="heading">
+          <h1>New post</h1>
+          <span class="zone"><i data-icon="clock"></i><span id="zone"></span></span>
+        </div>
+        <form id="form" class="grid">
+          <div class="card editor">
+            <h2>Video details</h2>
+            <div class="uploader">
+              <label id="drop" for="file">
+                <input
+                  id="file"
+                  type="file"
+                  accept=".mp4,.mov,video/mp4,video/quicktime"
+                  aria-label="Choose a video"
+                />
+                <img src="/video.svg" alt="" /><strong
+                  >Drop your video here or <span>browse</span></strong
+                >
+                <small>MP4 or MOV · 9:16 recommended</small>
+              </label>
+              <div id="preview" hidden>
+                <video id="player" playsinline controls preload="metadata"></video
+                ><button type="button" id="remove" aria-label="Remove video">
+                  <i data-icon="close"></i>
+                </button>
+              </div>
+            </div>
+            <label class="field" for="title"
+              >Title<span class="counter" id="title-count">0 / 100</span></label
+            >
+            <input
+              type="text"
+              placeholder="Give your video a title"
+              required
+              maxlength="100"
+              id="title"
+            />
+            <label class="field" for="caption"
+              >Caption <span class="optional">Optional</span
+              ><span class="counter" id="caption-count">0 / 2,200</span></label
+            >
+            <textarea
+              id="caption"
+              maxlength="2200"
+              placeholder="Write a caption and add hashtags…"
+            ></textarea>
+            <label class="kids"><input type="checkbox" id="kids" />Made for kids on YouTube</label>
+          </div>
+          <div class="side">
+            <div class="card destinations">
+              <h2>Publish to</h2>
+              <div id="targets"></div>
+            </div>
+            <div class="card schedule">
+              <h2>Schedule</h2>
+              <div class="modes">
+                <button type="button" id="smart" aria-pressed="true">
+                  <i data-icon="stars"></i>Best time</button
+                ><button type="button" id="manual" aria-pressed="false">
+                  <i data-icon="calendar"></i>Set time
+                </button>
+              </div>
+              <div id="schedule-info"></div>
+              <div id="manual-fields" hidden>
+                <input aria-label="Publication date" type="date" id="date" /><input
+                  aria-label="Publication time"
+                  type="time"
+                  id="time"
+                />
+              </div>
+            </div>
+            <div id="action">
+              <button class="primary" id="submit" type="submit">Save draft</button>
+              <div class="hint" id="hint"></div>
+            </div>
+          </div>
+        </form>
+      </section>
+      <section id="queue" hidden></section>
+      <section id="analytics" hidden></section>
+    </main>
+    <dialog id="dialog" aria-labelledby="modal-title"><div id="modal"></div></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
